@@ -7,6 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
+use crate::config::pointer::{FieldId, weekday_index};
 use crate::services::process::GameProcess;
 
 #[derive(Default)]
@@ -87,25 +88,62 @@ impl FreezeService {
         }
     }
 
-    pub fn lock(&self, offset: u32, value: i32) -> Result<()> {
+    pub fn set_lock(&self, offset: u32, value: i32, enabled: bool) -> Result<()> {
         let mut state = self.worker.lock();
-        self.process.write_offset(offset, value)?;
-        state.values.insert(offset, value);
-        self.worker.wake.notify_one();
-        Ok(())
-    }
-
-    pub fn unlock(&self, offset: u32) {
-        self.worker.lock().values.remove(&offset);
-    }
-
-    pub fn write_value(&self, offset: u32, value: i32) -> Result<()> {
-        let mut state = self.worker.lock();
-        self.process.write_offset(offset, value)?;
-        if let Some(locked) = state.values.get_mut(&offset) {
-            *locked = value;
+        if enabled {
+            let root = self.process.resolve_root()?;
+            self.process.write_at_root(root, offset, value)?;
+            state.values.insert(offset, value);
+            self.worker.wake.notify_one();
+        } else {
+            state.values.remove(&offset);
         }
         Ok(())
+    }
+
+    pub fn set_time_lock(&self, enabled: bool) -> Result<()> {
+        const FIELDS: [FieldId; 4] = [
+            FieldId::TimeDay,
+            FieldId::TimeHour,
+            FieldId::TimeMinute,
+            FieldId::TimeWeek,
+        ];
+        let mut state = self.worker.lock();
+        if enabled {
+            // 从同一快照取得四项时间。读取失败时保留原有冻结状态。
+            let root = self.process.resolve_root()?;
+            let snapshot = self.process.read_menu_values_at(root)?;
+            let entries = FIELDS.map(|field| (field.offset(), snapshot.get(field)));
+            for (offset, value) in entries {
+                self.process.write_at_root(root, offset, value)?;
+            }
+            state.values.extend(entries);
+            self.worker.wake.notify_one();
+        } else {
+            for field in FIELDS {
+                state.values.remove(&field.offset());
+            }
+        }
+        Ok(())
+    }
+
+    pub fn write_value(&self, field: FieldId, value: i32) -> Result<Option<i32>> {
+        let mut state = self.worker.lock();
+        let root = self.process.resolve_root()?;
+        let mut write = |field: FieldId, value| -> Result<()> {
+            let offset = field.offset();
+            self.process.write_at_root(root, offset, value)?;
+            if let Some(locked) = state.values.get_mut(&offset) {
+                *locked = value;
+            }
+            Ok(())
+        };
+        write(field, value)?;
+        let week = (field == FieldId::TimeDay).then(|| weekday_index(value));
+        if let Some(week) = week {
+            write(FieldId::TimeWeek, week)?;
+        }
+        Ok(week)
     }
 
     pub fn unlock_all(&self) {

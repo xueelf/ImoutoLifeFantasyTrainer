@@ -1,7 +1,7 @@
 //! 三语文案和菜单标签。所有界面文字都从这里取。
 
 use crate::config::feature::FeatureAction;
-use crate::config::pointer::{FieldId, ItemGroup, NavAction};
+use crate::config::pointer::{FieldId, ItemGroup, NavAction, weekday_index};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Language {
@@ -222,8 +222,7 @@ pub fn weekday(language: Language, day: i32) -> &'static str {
     const ZH: [&str; 7] = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
     const EN: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const JA: [&str; 7] = ["月", "火", "水", "木", "金", "土", "日"];
-    // 游戏天数从 1 开始，按 7 天循环。非法值先限制为 1。
-    let index = (day.max(1) - 1).rem_euclid(7) as usize;
+    let index = weekday_index(day) as usize;
     match language {
         Language::Zh => ZH[index],
         Language::En => EN[index],

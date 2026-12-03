@@ -254,6 +254,11 @@ impl FieldId {
     }
 }
 
+/// 游戏日期从 1 开始，星期从周一的 0 开始。
+pub fn weekday_index(day: i32) -> i32 {
+    (day.max(1) - 1) % 7
+}
+
 /// 固定容量的菜单字段快照，按 `FieldId` 索引 O(1) 存取，无堆分配。
 #[derive(Clone, Copy)]
 pub struct MenuValues([i32; FieldId::ALL.len()]);

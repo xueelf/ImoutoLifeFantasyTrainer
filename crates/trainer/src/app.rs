@@ -321,13 +321,12 @@ impl TrainerApp {
         let Some(mut session) = self.session.take() else {
             return;
         };
-        let pid = session.process.pid;
         // shutdown 可能阻塞到远程调用超时。必须在它返回后再判断进程是否还活着，
         // 否则游戏在恢复速度期间退出时仍会误报「恢复失败」。
         let speed_error = session.shutdown().err();
         let report_speed_error = session.process.is_alive();
-        if session.speedhack_unknown() {
-            self.unknown_speed_pids.insert(pid);
+        if report_speed_error && session.speedhack_unknown() {
+            self.unknown_speed_pids.insert(session.process.pid);
         }
 
         for feature in &mut self.features {
@@ -390,24 +389,10 @@ impl TrainerApp {
             return;
         };
         let was_on = self.features[index].is_on;
-        let (result, pid, state_unknown) = {
-            let Some(session) = self.session.as_mut() else {
-                return;
-            };
-            let result = if was_on {
-                session.disable_feature(action)
-            } else {
-                session.enable_feature(action)
-            };
-            (result, session.process.pid, session.speedhack_unknown())
+        let Some(session) = self.session.as_mut() else {
+            return;
         };
-
-        if action == FeatureAction::TripleSpeed && state_unknown {
-            // 变速请求超时后状态可能未知，记下 PID，下次附加时继续提示恢复。
-            self.unknown_speed_pids.insert(pid);
-        }
-
-        match result {
+        match session.set_feature(action, !was_on) {
             Ok(()) => {
                 self.features[index].is_on = !was_on;
                 self.play_sound(if was_on { Sound::Cancel } else { Sound::Enter });
@@ -450,16 +435,8 @@ impl TrainerApp {
         let Some(session) = &self.session else {
             return;
         };
-        // 游戏里的星期由日期决定，单独修改星期会和日期不一致，所以写入日期时一并计算星期。
-        let week = (field == FieldId::TimeDay).then(|| (value.max(1) - 1).rem_euclid(7));
-        let mut result = session.write_field(field, value);
-        if result.is_ok()
-            && let Some(week) = week
-        {
-            result = session.write_field(FieldId::TimeWeek, week);
-        }
-        match result {
-            Ok(()) => {
+        match session.write_field(field, value) {
+            Ok(week) => {
                 self.menu_values.set(field, value);
                 if let Some(week) = week {
                     self.menu_values.set(FieldId::TimeWeek, week);

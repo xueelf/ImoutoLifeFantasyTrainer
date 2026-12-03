@@ -57,12 +57,11 @@ impl GameProcess {
         self.read_u32(root)
     }
 
-    pub fn read_at_root(&self, root: u32, field_offset: u32) -> Result<i32> {
-        Ok(self.read_u32(root.wrapping_add(field_offset))? as i32)
+    pub fn read_menu_values(&self) -> Result<MenuValues> {
+        self.read_menu_values_at(self.resolve_root()?)
     }
 
-    pub fn read_menu_values(&self) -> Result<MenuValues> {
-        let root = self.resolve_root()?;
+    pub fn read_menu_values_at(&self, root: u32) -> Result<MenuValues> {
         let mut block = [0u8; MENU_BLOCK_SIZE];
         self.read_into(root, &mut block)?;
         Ok(MenuValues::from_root_block(&block))
@@ -70,10 +69,5 @@ impl GameProcess {
 
     pub fn write_at_root(&self, root: u32, field_offset: u32, value: i32) -> Result<()> {
         self.write_u32(root.wrapping_add(field_offset), value as u32)
-    }
-
-    pub fn write_offset(&self, field_offset: u32, value: i32) -> Result<()> {
-        let root = self.resolve_root()?;
-        self.write_at_root(root, field_offset, value)
     }
 }

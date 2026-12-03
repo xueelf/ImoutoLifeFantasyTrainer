@@ -39,12 +39,12 @@ impl GameSession {
         self.freeze.take_error()
     }
 
-    pub fn write_field(&self, field: FieldId, value: i32) -> Result<()> {
+    pub fn write_field(&self, field: FieldId, value: i32) -> Result<Option<i32>> {
         let (min, max) = field.bounds();
         if !(min..=max).contains(&value) {
             bail!("数值超出范围：{min}..={max}");
         }
-        self.freeze.write_value(field.offset(), value)
+        self.freeze.write_value(field, value)
     }
 
     pub fn shutdown(&mut self) -> Result<()> {
@@ -54,70 +54,22 @@ impl GameSession {
         self.speedhack.disable()
     }
 
-    pub fn enable_feature(&mut self, action: FeatureAction) -> Result<()> {
-        match action {
-            FeatureAction::InstantWin => self.freeze.lock(BATTLE_WINNER_OFFSET, 1),
-            FeatureAction::Invincibility => self.freeze.lock(BATTLE_SCORE_OFFSET, 114_514),
-            FeatureAction::TripleSpeed => self.speedhack.enable(),
-            FeatureAction::TimeStop => self.lock_time(),
-            FeatureAction::UnlimitedBaths => self.freeze.lock(TOOK_BATH_OFFSET, 0),
-            FeatureAction::UnlimitedTea => self.freeze.lock(HAD_TEA_OFFSET, 0),
-        }
-    }
-
-    pub fn disable_feature(&mut self, action: FeatureAction) -> Result<()> {
-        match action {
-            FeatureAction::InstantWin => {
-                self.freeze.unlock(BATTLE_WINNER_OFFSET);
-                Ok(())
+    pub fn set_feature(&mut self, action: FeatureAction, enabled: bool) -> Result<()> {
+        let (offset, value) = match action {
+            FeatureAction::InstantWin => (BATTLE_WINNER_OFFSET, 1),
+            FeatureAction::Invincibility => (BATTLE_SCORE_OFFSET, 114_514),
+            FeatureAction::UnlimitedBaths => (TOOK_BATH_OFFSET, 0),
+            FeatureAction::UnlimitedTea => (HAD_TEA_OFFSET, 0),
+            FeatureAction::TimeStop => return self.freeze.set_time_lock(enabled),
+            FeatureAction::TripleSpeed => {
+                return if enabled {
+                    self.speedhack.enable()
+                } else {
+                    self.speedhack.disable()
+                };
             }
-            FeatureAction::Invincibility => {
-                self.freeze.unlock(BATTLE_SCORE_OFFSET);
-                Ok(())
-            }
-            FeatureAction::TripleSpeed => self.speedhack.disable(),
-            FeatureAction::TimeStop => {
-                self.freeze.unlock(FieldId::TimeDay.offset());
-                self.freeze.unlock(FieldId::TimeHour.offset());
-                self.freeze.unlock(FieldId::TimeMinute.offset());
-                self.freeze.unlock(FieldId::TimeWeek.offset());
-                Ok(())
-            }
-            FeatureAction::UnlimitedBaths => {
-                self.freeze.unlock(TOOK_BATH_OFFSET);
-                Ok(())
-            }
-            FeatureAction::UnlimitedTea => {
-                self.freeze.unlock(HAD_TEA_OFFSET);
-                Ok(())
-            }
-        }
-    }
-
-    fn lock_time(&self) -> Result<()> {
-        // 先读取四项当前值，再逐项加锁。任一项失败就回滚已锁字段，避免只停了一半时间。
-        let root = self.process.resolve_root()?;
-        let fields = [
-            FieldId::TimeDay,
-            FieldId::TimeHour,
-            FieldId::TimeMinute,
-            FieldId::TimeWeek,
-        ];
-        let mut locked = [(0u32, 0i32); 4];
-        for (slot, field) in locked.iter_mut().zip(fields) {
-            let offset = field.offset();
-            *slot = (offset, self.process.read_at_root(root, offset)?);
-        }
-
-        for (done, (offset, value)) in locked.into_iter().enumerate() {
-            if let Err(error) = self.freeze.lock(offset, value) {
-                for (rollback_offset, _) in &locked[..done] {
-                    self.freeze.unlock(*rollback_offset);
-                }
-                return Err(error);
-            }
-        }
-        Ok(())
+        };
+        self.freeze.set_lock(offset, value, enabled)
     }
 }
 
