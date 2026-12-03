@@ -11,15 +11,17 @@ use super::widgets::{
     panel_shell_plain, popup_panel,
 };
 use super::{
-    MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y, MenuAction, MenuState, OPTION_GAP, OPTION_INSET,
-    STATUS_PANEL_HEIGHT, Submenu,
+    MASK_INSET, MENU_GAP, MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y, MenuAction, MenuState,
+    OPTION_GAP, OPTION_INSET, STATUS_PANEL_HEIGHT, Submenu, WINDOW_WIDTH,
 };
 
 // 状态面板所有分组共用：顶部 14px，标题下划线到内容 2px，组与组之间 12px。
 const DATE_TITLE_Y: f32 = 14.0;
 const LABEL_Y: f32 = 30.0;
 const VALUE_OFFSET: f32 = 18.0;
-const INNER_X: f32 = 16.0;
+// 给右侧下拉菜单留出空间，其余宽度用于完整显示日期和属性值。
+const STATUS_PANEL_WIDTH: f32 = WINDOW_WIDTH - MENU_X - MENU_GAP - MENU_WIDTH - MASK_INSET;
+const INNER_X: f32 = 10.0;
 const COL_GAP: f32 = 16.0;
 const POLICY_TITLE_Y: f32 = 82.0;
 const POLICY_ROW_Y: f32 = 98.0;
@@ -28,8 +30,8 @@ const IMOUTO_FIRST_Y: f32 = 150.0;
 const ROW_STEP: f32 = 24.0;
 const ONIICHAN_TITLE_Y: f32 = 234.0;
 const ONIICHAN_FIRST_Y: f32 = 250.0;
-const PAIR_GAP: f32 = 12.0;
-const PAIR_WIDTH: f32 = (MENU_WIDTH - INNER_X * 2.0 - PAIR_GAP) / 2.0;
+const PAIR_GAP: f32 = 8.0;
+const PAIR_WIDTH: f32 = (STATUS_PANEL_WIDTH - INNER_X * 2.0 - PAIR_GAP) / 2.0;
 
 pub(super) fn draw_status(
     ui: &mut Ui,
@@ -41,7 +43,7 @@ pub(super) fn draw_status(
     let text = i18n::strings(language);
     let panel = Rect::from_min_size(
         egui::pos2(MENU_X, MENU_Y),
-        Vec2::new(MENU_WIDTH, STATUS_PANEL_HEIGHT),
+        Vec2::new(STATUS_PANEL_WIDTH, STATUS_PANEL_HEIGHT),
     );
     panel_shell_plain(ui, panels, panel);
 

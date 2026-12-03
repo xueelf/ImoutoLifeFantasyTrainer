@@ -9,10 +9,9 @@ use crate::ui::theme;
 
 const MENU_X: f32 = 24.0;
 const MENU_Y: f32 = 108.0;
-// 一级与二级菜单共用同一宽度，宽度只由内容决定，不随窗口拉伸。
+// 道具、帮助和下拉面板使用相同宽度。
 const MENU_WIDTH: f32 = 208.0;
 const MENU_GAP: f32 = 12.0;
-const SIDE_X: f32 = MENU_X + MENU_WIDTH + MENU_GAP;
 const MASK_INSET: f32 = 10.0;
 
 const BODY_TOP: f32 = HEADER_HEIGHT + MENU_HEIGHT;

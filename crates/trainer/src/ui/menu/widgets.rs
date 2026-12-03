@@ -9,8 +9,8 @@ use crate::i18n::{self, Language};
 use crate::ui::theme;
 
 use super::{
-    BODY_BOTTOM, LABEL_VALUE_GAP, MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y, OPTION_FONT_SIZE,
-    OPTION_LABEL_X, OPTION_RADIO_X, ROW_TEXT_INSET, SIDE_X,
+    BODY_BOTTOM, LABEL_VALUE_GAP, MENU_GAP, MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y,
+    OPTION_FONT_SIZE, OPTION_LABEL_X, OPTION_RADIO_X, ROW_TEXT_INSET,
 };
 
 pub(super) enum RowKind {
@@ -188,7 +188,8 @@ pub(crate) fn popup_panel(ui: &mut Ui, panels: &mut Vec<Rect>, anchor: Rect, row
     // 下拉面板贴在右侧，并按底部剩余空间向上收，避免超出内容区。
     let max_y = BODY_BOTTOM - height - 2.0;
     let y = (anchor.top() - 10.0).clamp(MENU_Y, max_y.max(MENU_Y));
-    let rect = Rect::from_min_size(egui::pos2(SIDE_X, y), Vec2::new(MENU_WIDTH, height));
+    let x = panels[0].right() + MENU_GAP;
+    let rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(MENU_WIDTH, height));
     panel_shell_plain(ui, panels, rect)
 }
 
