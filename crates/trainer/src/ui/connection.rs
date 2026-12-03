@@ -138,7 +138,12 @@ fn draw_texture_fit(ui: &Ui, texture: &TextureHandle, center: Pos2, max_size: f3
         return;
     }
     let scale = (max_size / size.x).min(max_size / size.y);
-    theme::rotated_texture(ui.painter(), texture.id(), center, size * scale, 0.0);
+    ui.painter().image(
+        texture.id(),
+        Rect::from_center_size(center, size * scale),
+        Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)),
+        Color32::WHITE,
+    );
 }
 
 fn draw_centered_text(ui: &Ui, rect: Rect, y: f32, text: &str, size: f32, color: Color32) {

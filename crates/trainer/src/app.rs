@@ -65,8 +65,7 @@ pub struct TrainerApp {
     game_count: usize,
     game_wait_started: Option<Instant>,
     cover_textures: HashMap<&'static str, TextureHandle>,
-    cover_texture: Option<TextureHandle>,
-    cover_name: Option<&'static str>,
+    cover_name: &'static str,
     cover_flip: f32,
     icon_texture: Option<TextureHandle>,
     multi_images: Vec<TextureHandle>,
@@ -109,8 +108,8 @@ impl TrainerApp {
             config::COVER_PLACEHOLDER,
             assets.card(config::COVER_PLACEHOLDER),
         );
-        if let Some(texture) = &cover_texture {
-            cover_textures.insert(config::COVER_PLACEHOLDER, texture.clone());
+        if let Some(texture) = cover_texture {
+            cover_textures.insert(config::COVER_PLACEHOLDER, texture);
         }
         let icon_texture = load_texture(&cc.egui_ctx, &assets, "app-icon", assets.icon());
         let multi_images = assets
@@ -168,8 +167,7 @@ impl TrainerApp {
             game_count: 0,
             game_wait_started: None,
             cover_textures,
-            cover_texture,
-            cover_name: Some(config::COVER_PLACEHOLDER),
+            cover_name: config::COVER_PLACEHOLDER,
             cover_flip: 0.0,
             icon_texture,
             multi_images,
@@ -462,14 +460,11 @@ impl TrainerApp {
     }
 
     fn set_cover(&mut self, ctx: &egui::Context, name: &'static str, bytes: Option<&'static [u8]>) {
-        self.cover_name = Some(name);
-        if let Some(texture) = self.cover_textures.get(name) {
-            self.cover_texture = Some(texture.clone());
-            return;
-        }
-        if let Some(texture) = load_texture(ctx, &self.assets, name, bytes) {
-            self.cover_textures.insert(name, texture.clone());
-            self.cover_texture = Some(texture);
+        self.cover_name = name;
+        if let std::collections::hash_map::Entry::Vacant(entry) = self.cover_textures.entry(name)
+            && let Some(texture) = load_texture(ctx, &self.assets, name, bytes)
+        {
+            entry.insert(texture);
         }
     }
 
@@ -488,10 +483,7 @@ impl TrainerApp {
     }
 
     fn cycle_cover(&mut self, ctx: &egui::Context) {
-        if self.cover_name == Some(config::COVER_PLACEHOLDER) {
-            return;
-        }
-        let current = self.cover_name;
+        let current = Some(self.cover_name);
         if let Some((name, bytes)) = self.assets.random_card_excluding(current) {
             self.set_cover(ctx, name, Some(bytes));
             self.cover_flip = COVER_FLIP_SECS;
@@ -615,7 +607,7 @@ impl TrainerApp {
         let center = COVER_CENTER;
         let cover_size = Vec2::new(config::COVER_WIDTH, config::COVER_HEIGHT);
         let hit = Rect::from_center_size(center, cover_size);
-        let can_cycle = self.cover_name != Some(config::COVER_PLACEHOLDER);
+        let can_cycle = self.cover_name != config::COVER_PLACEHOLDER;
         let interactive = can_cycle && !self.dialog_open() && self.menu_state.open.is_none();
         let response = ui.interact(
             hit,
@@ -675,7 +667,7 @@ impl TrainerApp {
             Color32::WHITE,
             Stroke::new(if hovered { 2.0 } else { 1.5 }, theme::INK),
         );
-        if let Some(texture) = &self.cover_texture {
+        if let Some(texture) = self.cover_textures.get(self.cover_name) {
             theme::rotated_texture(
                 ui.painter(),
                 texture.id(),
@@ -917,14 +909,9 @@ fn install_fonts(ctx: &egui::Context, assets: &AssetService) {
 }
 
 fn select_multi_images(available: usize, count: usize) -> Vec<usize> {
-    let take = count.min(available);
-    // 部分 Fisher-Yates：只打乱前 count 个，避免为一次展示打乱整个数组。
     let mut indices: Vec<usize> = (0..available).collect();
-    for index in 0..take {
-        let swap_with = index + fastrand::usize(..available - index);
-        indices.swap(index, swap_with);
-    }
-    indices.truncate(take);
+    fastrand::shuffle(&mut indices);
+    indices.truncate(count);
     indices
 }
 

@@ -24,11 +24,12 @@ use crate::services::win32;
 
 fn load_window_icon(assets: &AssetService) -> Option<egui::IconData> {
     let bytes = assets.icon()?;
-    let image = image::load_from_memory(bytes).ok()?.to_rgba8();
+    let image = image::load_from_memory(bytes).ok()?.into_rgba8();
+    let (width, height) = image.dimensions();
     Some(egui::IconData {
-        rgba: image.as_raw().clone(),
-        width: image.width(),
-        height: image.height(),
+        rgba: image.into_raw(),
+        width,
+        height,
     })
 }
 

@@ -32,10 +32,9 @@ impl AssetService {
     }
 
     pub fn sd_images_excluding(&self, excluded: &str) -> Vec<(&'static str, &'static [u8])> {
-        collect_entries("images/sd", ".png")
-            .into_iter()
-            .filter(|&(name, _)| name != excluded)
-            .collect()
+        let mut images = collect_entries("images/sd", ".png");
+        images.retain(|&(name, _)| name != excluded);
+        images
     }
 
     pub fn random_card_excluding(
@@ -50,12 +49,10 @@ impl AssetService {
             .filter(|&(name, _)| name != COVER_PLACEHOLDER && Some(name) != current)
             .collect();
 
-        if candidates.is_empty() {
-            return self
-                .card(COVER_PLACEHOLDER)
-                .map(|bytes| (COVER_PLACEHOLDER, bytes));
-        }
-        Some(candidates[fastrand::usize(..candidates.len())])
+        fastrand::choice(candidates).or_else(|| {
+            self.card(COVER_PLACEHOLDER)
+                .map(|bytes| (COVER_PLACEHOLDER, bytes))
+        })
     }
 
     pub fn logos(&self) -> Vec<&'static [u8]> {
@@ -82,7 +79,7 @@ impl AssetService {
 
     pub fn load_color_image(&self, bytes: &[u8]) -> Result<eframe::egui::ColorImage> {
         let image = image::load_from_memory(bytes).context("无法解码内嵌图片")?;
-        let rgba = image.to_rgba8();
+        let rgba = image.into_rgba8();
         let size = [rgba.width() as usize, rgba.height() as usize];
         Ok(eframe::egui::ColorImage::from_rgba_unmultiplied(
             size,
@@ -94,19 +91,13 @@ impl AssetService {
 fn collect_entries(directory: &str, extension: &str) -> Vec<(&'static str, &'static [u8])> {
     let mut entries: Vec<(&'static str, &'static [u8])> = ASSETS
         .get_dir(directory)
-        .map(|dir| {
-            dir.files()
-                .filter_map(|file| {
-                    let path = file.path().to_str()?;
-                    if !path.ends_with(extension) {
-                        return None;
-                    }
-                    let name = path.rsplit('/').next()?;
-                    Some((name, file.contents()))
-                })
-                .collect()
+        .into_iter()
+        .flat_map(Dir::files)
+        .filter_map(|file| {
+            let name = file.path().file_name()?.to_str()?;
+            name.ends_with(extension).then(|| (name, file.contents()))
         })
-        .unwrap_or_default();
+        .collect();
     entries.sort_unstable_by_key(|&(name, _)| name);
     entries
 }
