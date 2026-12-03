@@ -564,33 +564,31 @@ impl TrainerApp {
         let painter = ui.painter();
         let title_font = theme::font(24.0);
         let title = text.title;
-        painter.text(
+        let title_rect = painter.text(
             HEADER_TITLE_POS,
             Align2::LEFT_TOP,
             title,
-            title_font.clone(),
+            title_font,
             theme::INK,
         );
-        let title_width = theme::measure(ui, title, title_font).x;
         ui.painter().line_segment(
             [
                 Pos2::new(PAGE_MARGIN, HEADER_RULE_Y),
-                Pos2::new(PAGE_MARGIN + 2.0 + title_width, HEADER_RULE_Y - 0.3),
+                Pos2::new(title_rect.right() + 2.0, HEADER_RULE_Y - 0.3),
             ],
             Stroke::new(1.0, theme::INK),
         );
 
         let sub_font = theme::font(12.0);
         let subtitle = text.subtitle;
-        ui.painter().text(
+        let subtitle_rect = painter.text(
             HEADER_SUBTITLE_POS,
             Align2::LEFT_TOP,
             subtitle,
             sub_font.clone(),
             theme::MUTED,
         );
-        let subtitle_width = theme::measure(ui, subtitle, sub_font.clone()).x;
-        let status_x = PAGE_MARGIN + subtitle_width + 10.0;
+        let status_x = subtitle_rect.right() + 10.0;
 
         let (status, connected) = if self.session.is_some() {
             (text.connected.to_string(), true)

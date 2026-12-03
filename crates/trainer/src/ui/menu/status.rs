@@ -78,15 +78,14 @@ pub(super) fn draw_status(
         theme::MUTED,
     );
     let day_text = i18n::day_value(language, day_value);
-    ui.painter().text(
+    let day_label = ui.painter().text(
         egui::pos2(day_x, value_y),
         Align2::LEFT_TOP,
         &day_text,
         value_font.clone(),
         theme::INK,
     );
-    let day_width = theme::measure(ui, &day_text, value_font.clone()).x;
-    dotted_underline(ui, day_x, day_x + day_width, value_y + 22.0);
+    dotted_underline(ui, day_x, day_label.right(), value_y + 22.0);
     let day_rect =
         Rect::from_min_size(egui::pos2(day_x, label_y - 2.0), Vec2::new(col_width, 44.0));
     if let Some(action) = draw_time_trigger(ui, day_rect, "status-day", FieldId::TimeDay, state) {
@@ -102,15 +101,14 @@ pub(super) fn draw_status(
     );
     let hour_text = format!("{hour_value:02}");
     let minute_text = format!("{minute_value:02}");
-    ui.painter().text(
+    let hour_label = ui.painter().text(
         egui::pos2(time_x, value_y),
         Align2::LEFT_TOP,
         &hour_text,
         value_font.clone(),
         theme::INK,
     );
-    let hour_width = theme::measure(ui, &hour_text, value_font.clone()).x;
-    let colon_x = time_x + hour_width + 2.0;
+    let colon_x = hour_label.right() + 2.0;
     ui.painter().text(
         egui::pos2(colon_x, value_y),
         Align2::LEFT_TOP,
@@ -119,19 +117,18 @@ pub(super) fn draw_status(
         theme::INK,
     );
     let minute_x = colon_x + 10.0;
-    ui.painter().text(
+    let minute_label = ui.painter().text(
         egui::pos2(minute_x, value_y),
         Align2::LEFT_TOP,
         &minute_text,
         value_font.clone(),
         theme::INK,
     );
-    let minute_width = theme::measure(ui, &minute_text, value_font.clone()).x;
-    dotted_underline(ui, time_x, minute_x + minute_width, value_y + 22.0);
+    dotted_underline(ui, time_x, minute_label.right(), value_y + 22.0);
 
     let hour_rect = Rect::from_min_size(
         egui::pos2(time_x, label_y - 2.0),
-        Vec2::new(hour_width + 4.0, 40.0),
+        Vec2::new(hour_label.width() + 4.0, 40.0),
     );
     if let Some(action) = draw_time_trigger(ui, hour_rect, "status-hour", FieldId::TimeHour, state)
     {
@@ -140,7 +137,7 @@ pub(super) fn draw_status(
 
     let minute_rect = Rect::from_min_size(
         egui::pos2(minute_x, label_y - 2.0),
-        Vec2::new(minute_width + 4.0, 40.0),
+        Vec2::new(minute_label.width() + 4.0, 40.0),
     );
     if let Some(action) =
         draw_time_trigger(ui, minute_rect, "status-minute", FieldId::TimeMinute, state)

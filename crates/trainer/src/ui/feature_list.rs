@@ -58,32 +58,29 @@ pub fn draw(
             );
         }
 
-        let name_font = theme::font(14.0);
-        let desc_font = theme::font(12.0);
         let name_pos = row.left_top() + egui::vec2(0.0, 4.0);
         let desc_pos = row.left_top() + egui::vec2(0.0, 24.0);
-        ui.painter().text(
+        let name_rect = ui.painter().text(
             name_pos,
             Align2::LEFT_TOP,
             effect,
-            name_font.clone(),
+            theme::font(14.0),
             theme::INK,
         );
         ui.painter().text(
             desc_pos,
             Align2::LEFT_TOP,
             description,
-            desc_font,
+            theme::font(12.0),
             if view.is_on { theme::INK } else { theme::MUTED },
         );
 
         if view.is_on {
             // 开启状态用网点底纹和波浪下划线标记，替代常规开关。
-            let width = theme::measure(ui, effect, name_font).x;
             theme::wavy_line(
                 ui.painter(),
-                name_pos.x,
-                name_pos.x + width,
+                name_rect.left(),
+                name_rect.right(),
                 row.top() + 22.0,
                 theme::INK,
             );

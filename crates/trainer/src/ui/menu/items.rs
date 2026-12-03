@@ -1,13 +1,13 @@
 //! 道具菜单：一级分组和二级编辑面板。
 
-use eframe::egui::{self, Rect, Ui, Vec2};
+use eframe::egui::{Rect, Ui};
 
 use crate::config::pointer::{ItemGroup, MenuValues};
 use crate::i18n::{self, Language};
 use crate::ui::theme;
 
-use super::widgets::{RowKind, field_value, main_panel, menu_row, popup_panel};
-use super::{MENU_ROW_HEIGHT, MenuAction, MenuState, ROW_INSET, Submenu};
+use super::widgets::{RowKind, field_value, main_panel, menu_row, popup_panel, row_rect};
+use super::{MenuAction, MenuState, ROW_INSET, Submenu};
 
 pub(super) fn draw_items(
     ui: &mut Ui,
@@ -18,25 +18,17 @@ pub(super) fn draw_items(
 ) -> Option<MenuAction> {
     let panel = main_panel(ui, panels, ItemGroup::ALL.len());
 
-    let mut y = panel.top();
     let mut selected = None;
     for (index, group) in ItemGroup::ALL.into_iter().enumerate() {
-        let rect = Rect::from_min_size(
-            egui::pos2(panel.left() + ROW_INSET, y),
-            Vec2::new(panel.width() - ROW_INSET * 2.0, MENU_ROW_HEIGHT),
-        );
+        let rect = row_rect(panel, index, ROW_INSET);
         let response = menu_row(
             ui,
             rect,
             i18n::item_group_label(language, group),
-            None,
             RowKind::Group,
             true,
             ("item-group", index),
         );
-        if response.hovered() {
-            theme::screentone(ui.painter(), rect);
-        }
         if index + 1 < ItemGroup::ALL.len() {
             theme::list_separator(ui.painter(), rect);
         }
@@ -46,59 +38,44 @@ pub(super) fn draw_items(
         if state.submenu == Some(Submenu::Items(group)) {
             selected = Some((group, rect));
         }
-        y += MENU_ROW_HEIGHT;
     }
 
     if let Some((group, anchor)) = selected {
         let fields = group.fields();
         let sub = popup_panel(ui, panels, anchor, fields.len());
 
-        let mut row_y = sub.top();
         for (index, &field) in fields.iter().enumerate() {
-            let rect = Rect::from_min_size(
-                egui::pos2(sub.left() + ROW_INSET, row_y),
-                Vec2::new(sub.width() - ROW_INSET * 2.0, MENU_ROW_HEIGHT),
-            );
+            let rect = row_rect(sub, index, ROW_INSET);
             let current = values.get(field);
-            let is_check = field.is_check();
-            // 复选框用「值是否大于 0」表示开关状态，点击后取反。
-            let value = (!is_check).then(|| field_value(language, field, values));
-            let row_id = if is_check {
-                ("item-check", index)
+            let (kind, action) = if field.is_check() {
+                (
+                    RowKind::Check(current > 0),
+                    MenuAction::Check {
+                        field,
+                        checked: current <= 0,
+                    },
+                )
             } else {
-                ("item-prompt", index)
+                (
+                    RowKind::Prompt(field_value(language, field, values)),
+                    MenuAction::Prompt(field),
+                )
             };
             let enabled = !field.is_read_only();
             let response = menu_row(
                 ui,
                 rect,
                 i18n::field_label(language, field),
-                value.as_deref(),
-                if is_check {
-                    RowKind::Check(current > 0)
-                } else {
-                    RowKind::Prompt
-                },
+                kind,
                 enabled,
-                row_id,
+                field,
             );
-            if response.hovered() {
-                theme::screentone(ui.painter(), rect);
-            }
             if index + 1 < fields.len() {
                 theme::list_separator(ui.painter(), rect);
             }
             if response.clicked() && enabled {
-                return Some(if is_check {
-                    MenuAction::Check {
-                        field,
-                        checked: current <= 0,
-                    }
-                } else {
-                    MenuAction::Prompt(field)
-                });
+                return Some(action);
             }
-            row_y += MENU_ROW_HEIGHT;
         }
     }
 

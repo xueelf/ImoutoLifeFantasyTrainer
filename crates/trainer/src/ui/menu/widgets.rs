@@ -13,18 +13,27 @@ use super::{
     OPTION_LABEL_X, OPTION_RADIO_X, ROW_TEXT_INSET, SIDE_X,
 };
 
-pub(crate) enum RowKind {
+pub(super) enum RowKind {
     Group,
-    Prompt,
+    Prompt(String),
     Check(bool),
     Action,
 }
 
-pub(crate) fn menu_row(
+pub(super) fn row_rect(panel: Rect, index: usize, inset: f32) -> Rect {
+    Rect::from_min_size(
+        egui::pos2(
+            panel.left() + inset,
+            panel.top() + index as f32 * MENU_ROW_HEIGHT,
+        ),
+        Vec2::new(panel.width() - 2.0 * inset, MENU_ROW_HEIGHT),
+    )
+}
+
+pub(super) fn menu_row(
     ui: &mut Ui,
     rect: Rect,
     label: &str,
-    value: Option<&str>,
     kind: RowKind,
     enabled: bool,
     id: impl std::hash::Hash + std::fmt::Debug,
@@ -40,7 +49,6 @@ pub(crate) fn menu_row(
         },
     );
     let color = if enabled { theme::INK } else { theme::MUTED };
-    let label_font = theme::font(14.0);
     let mut label_x = rect.left() + ROW_TEXT_INSET;
     if let RowKind::Check(checked) = kind {
         let box_rect = Rect::from_min_size(
@@ -72,32 +80,22 @@ pub(crate) fn menu_row(
         }
         label_x += 22.0;
     }
-    ui.painter().text(
+    let label_rect = ui.painter().text(
         egui::pos2(label_x, rect.center().y),
         Align2::LEFT_CENTER,
         label,
-        label_font.clone(),
+        theme::font(14.0),
         color,
     );
 
-    if matches!(kind, RowKind::Prompt)
-        && let Some(value) = value
-    {
-        let label_width = theme::measure(ui, label, label_font).x;
-        let value_font = theme::font(14.0);
-        let value_width = theme::measure(ui, value, value_font.clone()).x;
-        let value_x = (label_x + label_width + LABEL_VALUE_GAP)
-            .min(rect.right() - ROW_TEXT_INSET - value_width);
-        ui.painter().text(
-            egui::pos2(value_x, rect.center().y),
-            Align2::LEFT_CENTER,
-            value,
-            value_font,
-            color,
-        );
-    }
-
     match kind {
+        RowKind::Prompt(value) => {
+            let galley = ui.painter().layout_no_wrap(value, theme::font(14.0), color);
+            let x = (label_rect.right() + LABEL_VALUE_GAP)
+                .min(rect.right() - ROW_TEXT_INSET - galley.size().x);
+            let pos = egui::pos2(x, rect.center().y - galley.size().y * 0.5);
+            ui.painter().galley(pos, galley, color);
+        }
         RowKind::Group => {
             ui.painter().text(
                 egui::pos2(rect.right() - ROW_TEXT_INSET, rect.center().y),
@@ -116,9 +114,12 @@ pub(crate) fn menu_row(
                 theme::MUTED,
             );
         }
-        RowKind::Prompt | RowKind::Check(_) => {}
+        RowKind::Check(_) => {}
     }
 
+    if enabled && response.hovered() {
+        theme::screentone(ui.painter(), rect);
+    }
     response.on_hover_cursor(if enabled {
         egui::CursorIcon::PointingHand
     } else {
@@ -143,19 +144,19 @@ pub(crate) fn option_row(
             Sense::hover()
         },
     );
-    circle(
-        ui.painter(),
-        egui::pos2(rect.left() + OPTION_RADIO_X, rect.center().y),
-        5.5,
-        selected,
-        enabled,
-    );
+    let color = if enabled { theme::INK } else { theme::MUTED };
+    let center = egui::pos2(rect.left() + OPTION_RADIO_X, rect.center().y);
+    ui.painter()
+        .circle_stroke(center, 5.5, Stroke::new(1.1, color));
+    if selected {
+        ui.painter().circle_filled(center, 4.0, color);
+    }
     ui.painter().text(
         egui::pos2(rect.left() + OPTION_LABEL_X, rect.center().y),
         Align2::LEFT_CENTER,
         label,
         theme::font(OPTION_FONT_SIZE),
-        if enabled { theme::INK } else { theme::MUTED },
+        color,
     );
     if response.hovered() && enabled {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
@@ -199,17 +200,15 @@ pub(crate) fn draw_inline_value(
     value: &str,
     value_color: Color32,
 ) {
-    let label_font = theme::font(12.0);
-    ui.painter().text(
+    let label_rect = ui.painter().text(
         egui::pos2(x, y),
         Align2::LEFT_CENTER,
         label,
-        label_font.clone(),
+        theme::font(12.0),
         theme::MUTED,
     );
-    let label_width = theme::measure(ui, label, label_font).x;
     ui.painter().text(
-        egui::pos2(x + label_width + LABEL_VALUE_GAP, y),
+        egui::pos2(label_rect.right() + LABEL_VALUE_GAP, y),
         Align2::LEFT_CENTER,
         value,
         theme::font(14.0),
@@ -253,27 +252,9 @@ pub(crate) fn dotted_underline(ui: &Ui, x0: f32, x1: f32, y: f32) {
     }
 }
 
-pub(crate) fn circle(
-    painter: &egui::Painter,
-    center: egui::Pos2,
-    radius: f32,
-    filled: bool,
-    enabled: bool,
-) {
-    let color = if enabled { theme::INK } else { theme::MUTED };
-    painter.circle_stroke(center, radius, Stroke::new(1.1, color));
-    if filled {
-        painter.circle_filled(center, radius - 1.5, color);
-    }
-}
-
 pub(crate) fn field_value(language: Language, field: FieldId, values: &MenuValues) -> String {
     let value = values.get(field);
-    if !field.options().is_empty() {
-        i18n::option_label(language, field, value)
-            .map(str::to_owned)
-            .unwrap_or_else(|| value.to_string())
-    } else {
-        field.format_value(value)
-    }
+    i18n::option_label(language, field, value)
+        .map(str::to_owned)
+        .unwrap_or_else(|| field.format_value(value))
 }
