@@ -62,8 +62,7 @@ pub struct TrainerApp {
     menu_state: MenuState,
     session: Option<GameSession>,
     unknown_speed_pids: HashSet<u32>,
-    multi_count: usize,
-    game_detected: bool,
+    game_count: usize,
     game_wait_started: Option<Instant>,
     cover_textures: HashMap<&'static str, TextureHandle>,
     cover_texture: Option<TextureHandle>,
@@ -170,8 +169,7 @@ impl TrainerApp {
             menu_state: MenuState::default(),
             session: None,
             unknown_speed_pids: HashSet::new(),
-            multi_count: 0,
-            game_detected: false,
+            game_count: 0,
             game_wait_started: None,
             cover_textures,
             cover_texture,
@@ -217,7 +215,7 @@ impl TrainerApp {
             .as_ref()
             .is_some_and(|session| !session.process.is_alive())
         {
-            self.game_detected = false;
+            self.game_count = 0;
             self.detach(ctx);
         }
         self.handle_freeze_error();
@@ -241,8 +239,9 @@ impl TrainerApp {
 
         self.unknown_speed_pids
             .retain(|pid| games.iter().any(|game| game.process.pid == *pid));
-        self.game_detected = !games.is_empty();
-        if self.game_detected {
+        let previous_count = self.game_count;
+        self.game_count = games.len();
+        if self.game_count > 0 {
             self.timeout_dialog = false;
         } else {
             if self.game_wait_started.is_some() {
@@ -251,25 +250,22 @@ impl TrainerApp {
             self.game_wait_started = None;
         }
 
-        let count = games.len();
+        let count = self.game_count;
         if count >= 2 {
             // 多开时先断开当前会话，等只剩一个进程再重新附加。
             self.detach(ctx);
             self.game_wait_started = None;
             self.splash.stop();
-            self.menu_state.close();
-            if self.multi_count != count {
-                let entering = self.multi_count == 0;
-                self.multi_count = count;
+            if previous_count != count {
                 self.multi_selection = select_multi_images(self.multi_images.len(), count);
-                if entering {
+                if previous_count < 2 {
+                    self.menu_state.close();
                     self.play_intro_sound();
                 }
             }
             return;
         }
 
-        self.multi_count = 0;
         self.multi_selection.clear();
         let Some(game) = games.into_iter().next() else {
             self.detach(ctx);
@@ -277,13 +273,8 @@ impl TrainerApp {
         };
         let Some(values) = game.values else {
             // 给游戏一点时间初始化字段。等太久就收起动画，显示读取提示。
-            if self.game_wait_started.is_none() {
-                self.game_wait_started = Some(Instant::now());
-            }
-            if self
-                .game_wait_started
-                .is_some_and(|start| start.elapsed() >= Duration::from_secs(5))
-            {
+            let start = self.game_wait_started.get_or_insert_with(Instant::now);
+            if start.elapsed() >= Duration::from_secs(5) {
                 self.splash.stop();
             }
             self.detach(ctx);
@@ -309,10 +300,6 @@ impl TrainerApp {
         self.game_wait_started = None;
         self.splash.stop();
         self.menu_state.close();
-        self.prompt_dialog = None;
-        for feature in &mut self.features {
-            feature.is_on = false;
-        }
         self.load_random_cover(ctx);
         self.play_intro_sound();
     }
@@ -451,7 +438,7 @@ impl TrainerApp {
 
     fn tick_splash(&mut self) {
         // 找到游戏后就不再倒计时，等游戏数据可读并附加成功再收起动画。
-        if self.splash.tick(!self.game_detected) {
+        if self.splash.tick(self.game_count == 0) {
             self.timeout_dialog = true;
         }
     }
@@ -552,13 +539,13 @@ impl TrainerApp {
 
         let (status, connected) = if self.session.is_some() {
             (text.connected.to_string(), true)
-        } else if self.multi_count >= 2 {
+        } else if self.game_count >= 2 {
             (
                 text.multi_detected
-                    .replace("{}", &self.multi_count.to_string()),
+                    .replace("{}", &self.game_count.to_string()),
                 true,
             )
-        } else if self.game_detected {
+        } else if self.game_count > 0 {
             (text.game_found.to_string(), true)
         } else {
             (text.waiting_game.to_string(), false)
@@ -720,9 +707,9 @@ impl TrainerApp {
         let attached = self.session.is_some();
         let hint = if attached {
             text.hint_attached
-        } else if self.multi_count >= 2 {
+        } else if self.game_count >= 2 {
             text.hint_multi
-        } else if self.game_detected {
+        } else if self.game_count > 0 {
             text.hint_reading
         } else {
             text.hint_disconnected
@@ -762,9 +749,9 @@ impl TrainerApp {
                 self.toggle_feature(action);
             }
         } else {
-            let kind = if self.multi_count >= 2 {
-                ConnectionState::Multiple(self.multi_count)
-            } else if self.game_detected {
+            let kind = if self.game_count >= 2 {
+                ConnectionState::Multiple(self.game_count)
+            } else if self.game_count > 0 {
                 ConnectionState::Waiting
             } else {
                 ConnectionState::Disconnected
@@ -789,9 +776,9 @@ impl TrainerApp {
         let text = self.text();
         let left = if self.session.is_some() {
             text.footer_hotkeys
-        } else if self.multi_count >= 2 {
+        } else if self.game_count >= 2 {
             text.footer_multi
-        } else if self.game_detected {
+        } else if self.game_count > 0 {
             text.footer_refreshing
         } else {
             text.footer_waiting
