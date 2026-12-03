@@ -1,44 +1,16 @@
 //! 通过进程句柄读写游戏内存，并解析统一的指针链。
 
+use crate::services::process::GameProcess;
 use anyhow::{Context, Result};
 use std::ffi::c_void;
-use windows::Win32::Foundation::{HANDLE, WAIT_TIMEOUT};
 use windows::Win32::System::Diagnostics::Debug::{ReadProcessMemory, WriteProcessMemory};
-use windows::Win32::System::Threading::WaitForSingleObject;
 
 use crate::config::CURRENT_OFFSET;
 use crate::config::pointer::{MENU_BLOCK_SIZE, MenuValues};
 
-// 句柄归 GameProcess 所有，这里只是借用。不能活得比所属的 GameSession 久。
-#[derive(Clone, Copy)]
-pub struct GameMemory {
-    handle: isize,
-    module_base: u32,
-}
-
-impl GameMemory {
-    pub fn new(handle: isize, module_base: u32) -> Self {
-        Self {
-            handle,
-            module_base,
-        }
-    }
-
-    fn handle(&self) -> HANDLE {
-        HANDLE(self.handle as *mut c_void)
-    }
-
-    pub fn module_base(&self) -> u32 {
-        self.module_base
-    }
-
-    pub fn is_process_alive(&self) -> bool {
-        // SAFETY: 句柄来自 GameProcess，具有 PROCESS_SYNCHRONIZE 权限，在所属会话存活期间有效。
-        unsafe { WaitForSingleObject(self.handle(), 0) == WAIT_TIMEOUT }
-    }
-
+impl GameProcess {
     pub fn read_into(&self, address: u32, buffer: &mut [u8]) -> Result<()> {
-        // SAFETY: 句柄有 PROCESS_VM_READ 权限，只要 GameMemory 还在就有效。
+        // SAFETY: 句柄有 PROCESS_VM_READ 权限，由 GameProcess 持有。
         // buffer 在调用期间有效且可写满 buffer.len() 字节。
         unsafe {
             ReadProcessMemory(
@@ -53,7 +25,7 @@ impl GameMemory {
     }
 
     fn write_bytes(&self, address: u32, bytes: &[u8]) -> Result<()> {
-        // SAFETY: 句柄有 PROCESS_VM_WRITE 权限，只要 GameMemory 还在就有效。
+        // SAFETY: 句柄有 PROCESS_VM_WRITE 权限，由 GameProcess 持有。
         // bytes 在调用期间一直有效。
         unsafe {
             WriteProcessMemory(

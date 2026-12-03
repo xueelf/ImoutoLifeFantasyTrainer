@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 use windows::Win32::Media::{timeBeginPeriod, timeEndPeriod};
 
-use crate::services::memory::GameMemory;
+use crate::services::process::GameProcess;
 
 #[derive(Clone, Copy)]
 struct LockEntry {
@@ -16,7 +16,7 @@ struct LockEntry {
 }
 
 pub struct FreezeService {
-    memory: GameMemory,
+    process: GameProcess,
     entries: Arc<Mutex<Vec<LockEntry>>>,
     wake: Arc<Condvar>,
     stop: Arc<AtomicBool>,
@@ -25,7 +25,7 @@ pub struct FreezeService {
 }
 
 impl FreezeService {
-    pub fn new(memory: GameMemory) -> Self {
+    pub fn new(process: &GameProcess) -> Self {
         let entries = Arc::new(Mutex::new(Vec::<LockEntry>::new()));
         let wake = Arc::new(Condvar::new());
         let stop = Arc::new(AtomicBool::new(false));
@@ -35,9 +35,10 @@ impl FreezeService {
         let thread_wake = Arc::clone(&wake);
         let thread_stop = Arc::clone(&stop);
         let thread_error = Arc::clone(&error);
+        let thread_process = process.clone();
         let thread = thread::spawn(move || {
             freeze_loop(
-                memory,
+                thread_process,
                 thread_entries,
                 thread_wake,
                 thread_stop,
@@ -46,7 +47,7 @@ impl FreezeService {
         });
 
         Self {
-            memory,
+            process: process.clone(),
             entries,
             wake,
             stop,
@@ -73,7 +74,7 @@ impl FreezeService {
         }
         self.wake.notify_one();
 
-        let result = self.memory.write_offset(field_offset, value);
+        let result = self.process.write_offset(field_offset, value);
         if result.is_err() {
             self.unlock(field_offset);
         }
@@ -83,7 +84,7 @@ impl FreezeService {
     pub fn write_value(&self, field_offset: u32, value: i32) -> Result<()> {
         // 如果字段已被冻结，同步更新锁定值，避免菜单写入被后台线程覆盖。
         let mut entries = lock_entries(&self.entries);
-        self.memory.write_offset(field_offset, value)?;
+        self.process.write_offset(field_offset, value)?;
         if let Some(entry) = entries
             .iter_mut()
             .find(|entry| entry.field_offset == field_offset)
@@ -108,7 +109,7 @@ impl FreezeService {
 }
 
 fn freeze_loop(
-    memory: GameMemory,
+    process: GameProcess,
     entries: Arc<Mutex<Vec<LockEntry>>>,
     wake: Arc<Condvar>,
     stop: Arc<AtomicBool>,
@@ -142,11 +143,11 @@ fn freeze_loop(
         }
 
         let mut failed = None;
-        match memory.resolve_root() {
+        match process.resolve_root() {
             Ok(root) => {
                 for entry in entries.iter() {
                     if let Err(write_error) =
-                        memory.write_at_root(root, entry.field_offset, entry.value)
+                        process.write_at_root(root, entry.field_offset, entry.value)
                     {
                         failed = Some(write_error.to_string());
                         break;
@@ -161,7 +162,7 @@ fn freeze_loop(
             // 出现错误时清空全部锁定项，让后台状态与 UI 关闭所有冻结开关保持一致。
             entries.clear();
             // 游戏已退出时不作为错误上报，避免关闭游戏瞬间弹出无用的错误提示。
-            if memory.is_process_alive() {
+            if process.is_alive() {
                 // 只保留第一条错误，避免错误弹窗被后续失败反复触发。
                 let mut slot = lock_error(&error);
                 if slot.is_none() {

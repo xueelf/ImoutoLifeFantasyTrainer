@@ -7,30 +7,25 @@ use crate::config::pointer::{
     BATTLE_SCORE_OFFSET, BATTLE_WINNER_OFFSET, FieldId, HAD_TEA_OFFSET, TOOK_BATH_OFFSET,
 };
 use crate::services::freeze::FreezeService;
-use crate::services::memory::GameMemory;
 use crate::services::process::GameProcess;
 use crate::services::speedhack::SpeedhackService;
 
 pub struct GameSession {
-    // 字段按释放顺序排列：speedhack、freeze 必须先于进程句柄停止。
     speedhack: SpeedhackService,
     freeze: FreezeService,
-    memory: GameMemory,
-    process: GameProcess,
+    pub process: GameProcess,
     shutdown_done: bool,
 }
 
 impl GameSession {
     /// process 必须已经通过 probe 的代码特征和字段检查。
     pub fn new(process: GameProcess, speedhack_unknown: bool) -> Self {
-        let memory = process.memory();
-        let freeze = FreezeService::new(memory);
+        let freeze = FreezeService::new(&process);
         let speedhack = SpeedhackService::new(&process, speedhack_unknown);
 
         Self {
             speedhack,
             freeze,
-            memory,
             process,
             shutdown_done: false,
         }
@@ -38,14 +33,6 @@ impl GameSession {
 
     pub fn speedhack_unknown(&self) -> bool {
         self.speedhack.state_unknown()
-    }
-
-    pub fn pid(&self) -> u32 {
-        self.process.pid
-    }
-
-    pub fn is_process_alive(&self) -> bool {
-        self.process.is_alive()
     }
 
     pub fn unlock_all(&self) {
@@ -113,7 +100,7 @@ impl GameSession {
 
     fn lock_time(&self) -> Result<()> {
         // 先读取四项当前值，再逐项加锁。任一项失败就回滚已锁字段，避免只停了一半时间。
-        let root = self.memory.resolve_root()?;
+        let root = self.process.resolve_root()?;
         let fields = [
             FieldId::TimeDay,
             FieldId::TimeHour,
@@ -123,7 +110,7 @@ impl GameSession {
         let mut locked = [(0u32, 0i32); 4];
         for (slot, field) in locked.iter_mut().zip(fields) {
             let offset = field.offset();
-            *slot = (offset, self.memory.read_at_root(root, offset)?);
+            *slot = (offset, self.process.read_at_root(root, offset)?);
         }
 
         for (done, (offset, value)) in locked.into_iter().enumerate() {

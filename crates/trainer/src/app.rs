@@ -215,7 +215,7 @@ impl TrainerApp {
         if self
             .session
             .as_ref()
-            .is_some_and(|session| !session.is_process_alive())
+            .is_some_and(|session| !session.process.is_alive())
         {
             self.game_detected = false;
             self.detach(ctx);
@@ -293,7 +293,7 @@ impl TrainerApp {
         if self
             .session
             .as_ref()
-            .is_some_and(|session| session.pid() == game.process.pid)
+            .is_some_and(|session| session.process.pid == game.process.pid)
         {
             // 游戏没有切换进程时，直接采用本次扫描读到的菜单值快照。
             self.game_wait_started = None;
@@ -321,11 +321,11 @@ impl TrainerApp {
         let Some(mut session) = self.session.take() else {
             return;
         };
-        let pid = session.pid();
+        let pid = session.process.pid;
         // shutdown 可能阻塞到远程调用超时。必须在它返回后再判断进程是否还活着，
         // 否则游戏在恢复速度期间退出时仍会误报「恢复失败」。
         let speed_error = session.shutdown().err();
-        let report_speed_error = session.is_process_alive();
+        let report_speed_error = session.process.is_alive();
         if session.speedhack_unknown() {
             self.unknown_speed_pids.insert(pid);
         }
@@ -405,7 +405,7 @@ impl TrainerApp {
             } else {
                 session.enable_feature(action)
             };
-            (result, session.pid(), session.speedhack_unknown())
+            (result, session.process.pid, session.speedhack_unknown())
         };
 
         if action == FeatureAction::TripleSpeed && state_unknown {

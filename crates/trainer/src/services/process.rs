@@ -1,8 +1,10 @@
-//! 打开游戏进程并读取主模块基址。
+//! 打开游戏进程并读取主模块基址。内存访问者共享同一个进程句柄。
 
 use anyhow::{Context, Result};
 use std::mem::size_of;
-use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_TIMEOUT};
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::sync::Arc;
+use windows::Win32::Foundation::{HANDLE, WAIT_TIMEOUT};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, MODULEENTRY32W, Module32FirstW, TH32CS_SNAPMODULE,
     TH32CS_SNAPMODULE32,
@@ -13,18 +15,15 @@ use windows::Win32::System::Threading::{
     WaitForSingleObject,
 };
 
-use crate::services::memory::GameMemory;
-
-// GameMemory 和 SpeedhackService 借用这个句柄。GameSession 负责让本结构体比它们晚释放。
+#[derive(Clone)]
 pub struct GameProcess {
-    handle: HANDLE,
+    handle: Arc<OwnedHandle>,
     pub pid: u32,
-    module_base: u32,
+    pub(super) module_base: u32,
 }
 
 impl GameProcess {
     pub fn open(pid: u32) -> Result<Self> {
-        // 一次获取读写内存、冻结线程和注入所需的权限，避免后续反复打开进程。
         let access = PROCESS_CREATE_THREAD
             | PROCESS_VM_OPERATION
             | PROCESS_VM_READ
@@ -33,60 +32,39 @@ impl GameProcess {
             | PROCESS_QUERY_INFORMATION
             | PROCESS_SYNCHRONIZE;
 
-        // SAFETY: pid 来自 Toolhelp 的进程项，access 是标准的权限组合。
+        // SAFETY: OpenProcess 返回一个属于调用方的进程句柄。
         let handle = unsafe { OpenProcess(access, false, pid) }
             .with_context(|| format!("无法打开游戏进程 {pid}"))?;
+        // SAFETY: 仅在这里接管一次，OwnedHandle 负责关闭。
+        let handle = unsafe { OwnedHandle::from_raw_handle(handle.0) };
 
-        let result = (|| -> Result<Self> {
-            // SAFETY: pid 就是要读模块列表的进程。
-            // snapshot 会在下面关闭，出错时也不会泄漏。
-            let snapshot =
-                unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid) }
-                    .context("无法创建模块快照")?;
+        // SAFETY: pid 对应上面打开的进程。
+        let snapshot =
+            unsafe { CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid) }
+                .context("无法创建模块快照")?;
+        // SAFETY: 返回的快照句柄归本函数所有。
+        let snapshot = unsafe { OwnedHandle::from_raw_handle(snapshot.0) };
+        let mut entry = MODULEENTRY32W {
+            dwSize: size_of::<MODULEENTRY32W>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: 快照存活，entry.dwSize 已经填好。
+        unsafe { Module32FirstW(HANDLE(snapshot.as_raw_handle()), &mut entry) }
+            .context("无法读取游戏主模块")?;
 
-            let mut entry = MODULEENTRY32W {
-                dwSize: size_of::<MODULEENTRY32W>() as u32,
-                ..Default::default()
-            };
-
-            // SAFETY: snapshot 有效，entry.dwSize 已经填好。
-            let module_result = unsafe { Module32FirstW(snapshot, &mut entry) };
-            // SAFETY: snapshot 归本函数所有，后面不再用。
-            let _ = unsafe { CloseHandle(snapshot) };
-            module_result.context("无法读取游戏主模块")?;
-
-            Ok(Self {
-                handle,
-                pid,
-                module_base: entry.modBaseAddr as usize as u32,
-            })
-        })();
-
-        if result.is_err() {
-            // SAFETY: 句柄是上面创建的，这时 Self 还没构造。
-            let _ = unsafe { CloseHandle(handle) };
-        }
-        result
+        Ok(Self {
+            pid,
+            handle: Arc::new(handle),
+            module_base: entry.modBaseAddr as u32,
+        })
     }
 
     pub fn handle(&self) -> HANDLE {
-        self.handle
+        HANDLE(self.handle.as_raw_handle())
     }
 
     pub fn is_alive(&self) -> bool {
-        // SAFETY: self.handle 是具有 PROCESS_SYNCHRONIZE 权限的有效进程句柄。
-        // 0 超时只检查进程内核对象是否仍处于未触发（运行中）状态。
-        unsafe { WaitForSingleObject(self.handle, 0) == WAIT_TIMEOUT }
-    }
-
-    pub fn memory(&self) -> GameMemory {
-        GameMemory::new(self.handle.0 as isize, self.module_base)
-    }
-}
-
-impl Drop for GameProcess {
-    fn drop(&mut self) {
-        // SAFETY: self.handle 归本结构体所有，这里只关一次。
-        let _ = unsafe { CloseHandle(self.handle) };
+        // SAFETY: 进程句柄具有 PROCESS_SYNCHRONIZE 权限，零超时只查询状态。
+        unsafe { WaitForSingleObject(self.handle(), 0) == WAIT_TIMEOUT }
     }
 }

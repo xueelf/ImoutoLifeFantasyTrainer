@@ -32,7 +32,7 @@ static SPEEDHACK_DLL: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/speedhac
 static EXPORT_OFFSETS: OnceLock<(u32, u32)> = OnceLock::new();
 
 pub struct SpeedhackService {
-    process_handle: HANDLE,
+    process: GameProcess,
     remote_module: u32,
     session: i32,
     injected: bool,
@@ -43,7 +43,7 @@ pub struct SpeedhackService {
 impl SpeedhackService {
     pub fn new(process: &GameProcess, state_unknown: bool) -> Self {
         Self {
-            process_handle: process.handle(),
+            process: process.clone(),
             remote_module: 0,
             session: 0,
             injected: false,
@@ -66,9 +66,7 @@ impl SpeedhackService {
     }
 
     pub fn disable(&mut self) -> Result<()> {
-        // 游戏进程已经退出时无需再通过远程线程恢复速度。
-        // SAFETY: self.process_handle 来自 GameProcess，具有 PROCESS_SYNCHRONIZE 权限。
-        if unsafe { WaitForSingleObject(self.process_handle, 0) } != WAIT_TIMEOUT {
+        if !self.process.is_alive() {
             return Ok(());
         }
         if self.state_unknown {
@@ -154,7 +152,7 @@ impl SpeedhackService {
         if !path_may_still_run {
             // SAFETY: remote_path 是在目标进程里用 VirtualAllocEx 分配的，
             // 这里释放一次。
-            let _ = unsafe { VirtualFreeEx(self.process_handle, remote_path, 0, MEM_RELEASE) };
+            let _ = unsafe { VirtualFreeEx(self.process.handle(), remote_path, 0, MEM_RELEASE) };
         }
         if path_may_still_run || setup_may_still_run {
             self.state_unknown = true;
@@ -187,7 +185,7 @@ impl SpeedhackService {
         if !may_still_run {
             // SAFETY: remote 是在目标进程里用 VirtualAllocEx 分配的，
             // 这里释放一次。
-            let _ = unsafe { VirtualFreeEx(self.process_handle, remote, 0, MEM_RELEASE) };
+            let _ = unsafe { VirtualFreeEx(self.process.handle(), remote, 0, MEM_RELEASE) };
         }
         if may_still_run {
             self.state_unknown = true;
@@ -216,7 +214,7 @@ impl SpeedhackService {
             DuplicateHandle(
                 self_handle,
                 self_handle,
-                self.process_handle,
+                self.process.handle(),
                 &mut remote,
                 PROCESS_SYNCHRONIZE.0,
                 false,
@@ -235,10 +233,10 @@ impl SpeedhackService {
         }
         // CreateRemoteThread 失败时 Setup 根本没有启动，需要由修改器关闭复制到目标进程的句柄。
         // DUPLICATE_CLOSE_SOURCE (1) 会直接关闭源进程（此处即游戏进程）中的句柄。
-        // SAFETY: self.process_handle 有 PROCESS_DUP_HANDLE 权限，handle 是刚复制进去的有效句柄。
+        // SAFETY: self.process.handle() 有 PROCESS_DUP_HANDLE 权限，handle 是刚复制进去的有效句柄。
         let _ = unsafe {
             DuplicateHandle(
-                self.process_handle,
+                self.process.handle(),
                 HANDLE(handle as usize as *mut c_void),
                 HANDLE::default(),
                 std::ptr::null_mut(),
@@ -254,7 +252,7 @@ impl SpeedhackService {
         // 返回的指针会经过检查，之后也只配合这个进程句柄使用。
         let address = unsafe {
             VirtualAllocEx(
-                self.process_handle,
+                self.process.handle(),
                 None,
                 size,
                 MEM_COMMIT | MEM_RESERVE,
@@ -272,7 +270,7 @@ impl SpeedhackService {
         // bytes 在调用期间有效。
         unsafe {
             WriteProcessMemory(
-                self.process_handle,
+                self.process.handle(),
                 address as *const c_void,
                 bytes.as_ptr() as *const c_void,
                 bytes.len(),
@@ -305,7 +303,7 @@ impl SpeedhackService {
         // parameter 也符合被调用函数的参数要求。
         let thread = unsafe {
             CreateRemoteThread(
-                self.process_handle,
+                self.process.handle(),
                 None,
                 0,
                 start,

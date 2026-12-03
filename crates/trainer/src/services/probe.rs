@@ -9,7 +9,6 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 
 use crate::config::pointer::MenuValues;
 use crate::config::{GAME_PROCESS_NAMES, SINGLE_INSTANCE_PATTERN_OFFSET};
-use crate::services::memory::GameMemory;
 use crate::services::process::GameProcess;
 use crate::services::win32::from_wide;
 
@@ -76,24 +75,23 @@ pub fn find_games() -> Result<Vec<FoundGame>> {
 }
 
 fn inspect(process: GameProcess) -> Option<FoundGame> {
-    let memory = process.memory();
-    if !has_game_code(&memory) {
+    if !has_game_code(&process) {
         return None;
     }
 
-    let values = memory
+    let values = process
         .read_menu_values()
         .ok()
         .filter(MenuValues::is_valid_game_state);
     Some(FoundGame { process, values })
 }
 
-fn has_game_code(memory: &GameMemory) -> bool {
-    let address = memory
-        .module_base()
+fn has_game_code(process: &GameProcess) -> bool {
+    let address = process
+        .module_base
         .wrapping_add(SINGLE_INSTANCE_PATTERN_OFFSET);
     let mut bytes = [0u8; 15];
-    if memory.read_into(address, &mut bytes).is_err() {
+    if process.read_into(address, &mut bytes).is_err() {
         return false;
     }
 
