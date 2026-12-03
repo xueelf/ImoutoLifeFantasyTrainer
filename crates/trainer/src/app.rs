@@ -355,12 +355,6 @@ impl TrainerApp {
         else {
             return;
         };
-        if let Some(session) = &self.session {
-            session.unlock_all();
-        }
-        // freeze_loop 的错误可能来自读取 root，也可能来自写入字段。
-        // 错误信息本身已经包含「读取游戏内存失败」或「写入游戏内存失败」的上下文，
-        // 直接显示即可。
         self.set_error(error);
         // 冻结线程只会上报第一条错误。变速由 speedhack 自己管理状态，不在这里关闭。
         for feature in &mut self.features {

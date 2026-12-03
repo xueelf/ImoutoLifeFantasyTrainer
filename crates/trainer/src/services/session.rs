@@ -35,10 +35,6 @@ impl GameSession {
         self.speedhack.state_unknown()
     }
 
-    pub fn unlock_all(&self) {
-        self.freeze.unlock_all();
-    }
-
     pub fn take_freeze_error(&self) -> Option<String> {
         self.freeze.take_error()
     }
@@ -127,10 +123,8 @@ impl GameSession {
 
 impl Drop for GameSession {
     fn drop(&mut self) {
-        // shutdown 未调用时，至少尝试恢复速度。冻结总是先解锁。
-        self.freeze.unlock_all();
         if !self.shutdown_done {
-            let _ = self.speedhack.disable();
+            let _ = self.shutdown();
         }
     }
 }
