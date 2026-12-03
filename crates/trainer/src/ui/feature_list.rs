@@ -98,7 +98,7 @@ pub fn draw(
             key_font.clone(),
         );
 
-        if response.clicked() {
+        if interactive && response.clicked() {
             clicked = Some(view.definition.action);
         }
     }

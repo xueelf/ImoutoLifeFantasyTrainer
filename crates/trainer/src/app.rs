@@ -381,6 +381,9 @@ impl TrainerApp {
         }
         for action in actions {
             self.toggle_feature(action);
+            if self.dialog_open() {
+                break;
+            }
         }
     }
 
@@ -426,11 +429,7 @@ impl TrainerApp {
             MenuAction::Language(language) => self.set_language(ctx, language),
             MenuAction::Prompt(field) => {
                 let value = self.menu_values.get(field);
-                self.prompt_dialog = Some(PromptState {
-                    field,
-                    value: value.to_string(),
-                    error: None,
-                });
+                self.prompt_dialog = Some(PromptState::new(field, value));
             }
             MenuAction::Check { field, checked } => {
                 self.write_menu_value(
@@ -454,16 +453,6 @@ impl TrainerApp {
     }
 
     fn write_menu_value(&mut self, field: FieldId, value: i32, sound: Sound) {
-        let (min, max) = field.bounds();
-        if !(min..=max).contains(&value) {
-            let message = self
-                .text()
-                .value_out_of_range
-                .replacen("{}", &min.to_string(), 1)
-                .replacen("{}", &max.to_string(), 1);
-            self.set_error(message);
-            return;
-        }
         let Some(session) = &self.session else {
             return;
         };
@@ -914,8 +903,8 @@ impl eframe::App for TrainerApp {
             return;
         }
 
-        self.draw_header(ui);
         let dialog_open = self.dialog_open();
+        ui.add_enabled_ui(!dialog_open, |ui| self.draw_header(ui));
         menu::draw_tabs(
             ui,
             &mut self.menu_state,

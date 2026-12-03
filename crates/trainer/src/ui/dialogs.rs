@@ -12,8 +12,38 @@ use crate::ui::theme;
 
 pub struct PromptState {
     pub field: FieldId,
-    pub value: String,
-    pub error: Option<String>,
+    value: String,
+    error: Option<String>,
+    focus_on_open: bool,
+}
+
+impl PromptState {
+    pub fn new(field: FieldId, current: i32) -> Self {
+        Self {
+            field,
+            value: current.to_string(),
+            error: None,
+            focus_on_open: true,
+        }
+    }
+
+    fn parse(&self, language: Language) -> Result<i32, String> {
+        let text = i18n::strings(language);
+        let value = self
+            .value
+            .trim()
+            .parse()
+            .map_err(|_| text.integer_error.to_owned())?;
+        let (min, max) = self.field.bounds();
+        if (min..=max).contains(&value) {
+            Ok(value)
+        } else {
+            Err(text
+                .value_out_of_range
+                .replacen("{}", &min.to_string(), 1)
+                .replacen("{}", &max.to_string(), 1))
+        }
+    }
 }
 
 pub enum PromptResult {
@@ -39,11 +69,6 @@ pub fn draw_prompt(
         &text.edit_title.replace("{}", caption),
         "prompt-close",
     );
-    let hint = if let Some(error) = &state.error {
-        error.as_str()
-    } else {
-        text.integer_hint
-    };
     ui.painter().text(
         Pos2::new(card.left() + 18.0, card.top() + 48.0),
         Align2::LEFT_TOP,
@@ -72,9 +97,12 @@ pub fn draw_prompt(
             .align(Align2::LEFT_CENTER)
             .desired_width(f32::INFINITY),
     );
-    // 每次打开输入框都会主动获取焦点，Enter 提交，Esc 取消。
-    if !response.has_focus() {
+    if state.focus_on_open {
         response.request_focus();
+        state.focus_on_open = false;
+    }
+    if response.changed() {
+        state.error = None;
     }
 
     ui.painter().text(
@@ -87,7 +115,7 @@ pub fn draw_prompt(
     ui.painter().text(
         Pos2::new(card.right() - 18.0, card.top() + 112.0),
         Align2::RIGHT_TOP,
-        hint,
+        state.error.as_deref().unwrap_or(text.integer_hint),
         theme::font(10.0),
         if state.error.is_some() {
             theme::INK
@@ -122,10 +150,13 @@ pub fn draw_prompt(
     if cancel.clicked() || escape || close {
         return PromptResult::Cancel;
     }
-    if submit.clicked() || enter {
-        match state.value.trim().parse::<i32>() {
+    if submit.clicked() || (response.lost_focus() && enter) {
+        match state.parse(language) {
             Ok(value) => return PromptResult::Submit(value),
-            Err(_) => state.error = Some(text.integer_error.to_string()),
+            Err(message) => {
+                state.error = Some(message);
+                response.request_focus();
+            }
         }
     }
 
@@ -426,4 +457,69 @@ fn draw_title(ui: &mut Ui, card: Rect, title: &str, id: &str) -> bool {
             .circle_stroke(close_rect.center(), 10.0, Stroke::new(1.0, theme::LINE));
     }
     response.clicked()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn frame(
+        ctx: &egui::Context,
+        prompt: &mut PromptState,
+        key: Option<egui::Key>,
+    ) -> PromptResult {
+        let mut input = egui::RawInput::default();
+        if let Some(key) = key {
+            input.events.push(egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        let mut result = PromptResult::None;
+        let mut output = ctx.run_ui(input, |ui| {
+            result = draw_prompt(ui, prompt, 17, Language::En);
+        });
+        output.textures_delta.clear();
+        result
+    }
+
+    #[test]
+    fn enter_submits_a_newly_opened_prompt() {
+        let ctx = egui::Context::default();
+        let mut prompt = PromptState::new(FieldId::TimeHour, 17);
+        frame(&ctx, &mut prompt, None);
+        assert!(matches!(
+            frame(&ctx, &mut prompt, Some(egui::Key::Enter)),
+            PromptResult::Submit(17)
+        ));
+    }
+
+    #[test]
+    fn tab_can_move_focus_to_cancel_and_leave_it_there() {
+        let ctx = egui::Context::default();
+        let mut prompt = PromptState::new(FieldId::TimeHour, 17);
+        frame(&ctx, &mut prompt, None);
+        frame(&ctx, &mut prompt, Some(egui::Key::Tab));
+        frame(&ctx, &mut prompt, None);
+        assert!(matches!(
+            frame(&ctx, &mut prompt, Some(egui::Key::Enter)),
+            PromptResult::Cancel
+        ));
+    }
+
+    #[test]
+    fn prompt_accepts_only_integers_within_field_bounds() {
+        let mut prompt = PromptState::new(FieldId::TimeHour, 0);
+        for invalid in ["-1", "24", "2.5", ""] {
+            prompt.value = invalid.to_owned();
+            assert!(prompt.parse(Language::Zh).is_err());
+        }
+        for (input, expected) in [("0", 0), (" 23 ", 23)] {
+            prompt.value = input.to_owned();
+            assert_eq!(prompt.parse(Language::Zh), Ok(expected));
+        }
+    }
 }
