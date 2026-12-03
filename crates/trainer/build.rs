@@ -32,6 +32,8 @@ fn main() {
         .join(&profile)
         .join("speedhack.dll");
     if !speedhack_dll.exists() {
+        // 后续生成当前配置的 DLL 时，Cargo 也需要重新嵌入它。
+        println!("cargo:rerun-if-changed={}", speedhack_dll.display());
         speedhack_dll = target_dir
             .join(&target)
             .join("release")
