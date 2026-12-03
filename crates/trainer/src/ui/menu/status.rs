@@ -12,7 +12,7 @@ use super::widgets::{
 };
 use super::{
     MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y, MenuAction, MenuState, OPTION_GAP, OPTION_INSET,
-    STATUS_PANEL_HEIGHT, SelectTarget,
+    STATUS_PANEL_HEIGHT, Submenu,
 };
 
 // 状态面板所有分组共用：顶部 14px，标题下划线到内容 2px，组与组之间 12px。
@@ -193,16 +193,11 @@ pub(super) fn draw_status(
     if response.hovered() {
         theme::screentone(ui.painter(), policy_row);
     }
-    let policy_target = SelectTarget::Field(FieldId::HouseholdPolicy);
+    let policy_target = Submenu::Field(FieldId::HouseholdPolicy);
     if response.clicked() {
-        if state.open_select == Some(policy_target) {
-            state.open_select = None;
-        } else {
-            state.open_select = Some(policy_target);
-            state.open_submenu = None;
-        }
+        state.toggle_submenu(policy_target);
     }
-    if state.open_select == Some(policy_target) {
+    if state.submenu == Some(policy_target) {
         select_anchor = Some(policy_row);
     }
 
@@ -260,7 +255,7 @@ pub(super) fn draw_status(
         return Some(action);
     }
 
-    if let (Some(anchor), Some(SelectTarget::Field(field))) = (select_anchor, state.open_select) {
+    if let (Some(anchor), Some(Submenu::Field(field))) = (select_anchor, state.submenu) {
         return draw_select_panel(ui, field, values, anchor, panels, language);
     }
 
@@ -281,7 +276,7 @@ fn draw_time_trigger(
         theme::screentone(ui.painter(), rect);
     }
     if response.clicked() && !field.is_read_only() {
-        state.open_select = None;
+        state.submenu = None;
         return Some(MenuAction::Prompt(field));
     }
     None
@@ -357,21 +352,16 @@ fn draw_pair(
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         theme::screentone(ui.painter(), rect);
     }
-    let target = SelectTarget::Field(field);
+    let target = Submenu::Field(field);
     if response.clicked() && enabled {
         if is_select {
-            if state.open_select == Some(target) {
-                state.open_select = None;
-            } else {
-                state.open_select = Some(target);
-                state.open_submenu = None;
-            }
+            state.toggle_submenu(target);
         } else {
-            state.open_select = None;
+            state.submenu = None;
             return Some(MenuAction::Prompt(field));
         }
     }
-    if state.open_select == Some(target) {
+    if state.submenu == Some(target) {
         *select_anchor = Some(rect);
     }
     None

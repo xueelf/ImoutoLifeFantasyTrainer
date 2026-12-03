@@ -7,7 +7,7 @@ use crate::i18n::{self, Language};
 use crate::ui::theme;
 
 use super::widgets::{RowKind, field_value, main_panel, menu_row, popup_panel};
-use super::{MENU_ROW_HEIGHT, MenuAction, MenuState, ROW_INSET};
+use super::{MENU_ROW_HEIGHT, MenuAction, MenuState, ROW_INSET, Submenu};
 
 pub(super) fn draw_items(
     ui: &mut Ui,
@@ -19,7 +19,7 @@ pub(super) fn draw_items(
     let panel = main_panel(ui, panels, ItemGroup::ALL.len());
 
     let mut y = panel.top();
-    let mut submenu_anchor = None;
+    let mut selected = None;
     for (index, group) in ItemGroup::ALL.into_iter().enumerate() {
         let rect = Rect::from_min_size(
             egui::pos2(panel.left() + ROW_INSET, y),
@@ -41,22 +41,15 @@ pub(super) fn draw_items(
             theme::list_separator(ui.painter(), rect);
         }
         if response.clicked() {
-            if state.open_submenu == Some(group) {
-                state.open_submenu = None;
-            } else {
-                state.open_submenu = Some(group);
-                state.open_select = None;
-            }
+            state.toggle_submenu(Submenu::Items(group));
         }
-        if state.open_submenu == Some(group) {
-            // 子菜单以触发它的分组行为锚点，弹出面板会自动避让窗口底部。
-            // 这段放在点击处理之后，切换分组时同一帧就能定位到新的行。
-            submenu_anchor = Some(rect);
+        if state.submenu == Some(Submenu::Items(group)) {
+            selected = Some((group, rect));
         }
         y += MENU_ROW_HEIGHT;
     }
 
-    if let (Some(anchor), Some(group)) = (submenu_anchor, state.open_submenu) {
+    if let Some((group, anchor)) = selected {
         let fields = group.fields();
         let sub = popup_panel(ui, panels, anchor, fields.len());
 

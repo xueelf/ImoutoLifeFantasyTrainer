@@ -257,7 +257,7 @@ impl TrainerApp {
             self.detach(ctx);
             self.game_wait_started = None;
             self.splash.stop();
-            self.close_menu();
+            self.menu_state.close();
             if self.multi_count != count {
                 let entering = self.multi_count == 0;
                 self.multi_count = count;
@@ -308,7 +308,7 @@ impl TrainerApp {
         self.menu_values = values;
         self.game_wait_started = None;
         self.splash.stop();
-        self.close_menu();
+        self.menu_state.close();
         self.prompt_dialog = None;
         for feature in &mut self.features {
             feature.is_on = false;
@@ -334,7 +334,7 @@ impl TrainerApp {
             feature.is_on = false;
         }
         self.menu_values.clear();
-        self.close_menu();
+        self.menu_state.close();
         self.prompt_dialog = None;
         self.set_cover_placeholder(ctx);
 
@@ -443,7 +443,6 @@ impl TrainerApp {
                 self.write_menu_value(field, value, Sound::Enter);
             }
             MenuAction::Command(command) => {
-                self.close_menu();
                 self.play_sound(Sound::Enter);
                 match command {
                     NavAction::Documentation => win32::open_url(config::DOCUMENTATION_URL),
@@ -510,14 +509,8 @@ impl TrainerApp {
     }
 
     fn set_error(&mut self, message: String) {
-        self.close_menu();
+        self.menu_state.close();
         self.error_dialog = Some(message);
-    }
-
-    fn close_menu(&mut self) {
-        self.menu_state.open = None;
-        self.menu_state.open_submenu = None;
-        self.menu_state.open_select = None;
     }
 
     fn dialog_open(&self) -> bool {
@@ -658,7 +651,7 @@ impl TrainerApp {
             );
         }
         if close.clicked() {
-            self.close_menu();
+            self.menu_state.close();
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
         let _ = close.on_hover_text(text.close);

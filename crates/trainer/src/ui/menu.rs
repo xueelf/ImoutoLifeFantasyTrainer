@@ -60,26 +60,36 @@ impl MenuTab {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum SelectTarget {
+enum Submenu {
+    Items(ItemGroup),
     Language,
     Field(FieldId),
 }
 
 pub struct MenuState {
     pub open: Option<MenuTab>,
-    pub open_submenu: Option<ItemGroup>,
-    pub open_select: Option<SelectTarget>,
-    pub tab_rects: [Rect; 3],
+    submenu: Option<Submenu>,
+    tab_rects: [Rect; 3],
 }
 
 impl Default for MenuState {
     fn default() -> Self {
         Self {
             open: None,
-            open_submenu: None,
-            open_select: None,
+            submenu: None,
             tab_rects: [Rect::NOTHING; 3],
         }
+    }
+}
+
+impl MenuState {
+    pub fn close(&mut self) {
+        self.open = None;
+        self.submenu = None;
+    }
+
+    fn toggle_submenu(&mut self, target: Submenu) {
+        self.submenu = (self.submenu != Some(target)).then_some(target);
     }
 }
 
@@ -169,13 +179,8 @@ pub fn draw_tabs(
         );
 
         if response.clicked() && can_interact {
-            if state.open == Some(tab) {
-                state.open = None;
-            } else {
-                state.open = Some(tab);
-            }
-            state.open_submenu = None;
-            state.open_select = None;
+            state.open = (!active).then_some(tab);
+            state.submenu = None;
         }
         x = rect.right() + pad;
     }
@@ -254,13 +259,9 @@ pub fn draw_panels(
         match action {
             MenuAction::Select { .. } | MenuAction::Language(_) => {
                 // 选完下拉项只收起下拉，状态面板保持打开。
-                state.open_select = None;
+                state.submenu = None;
             }
-            MenuAction::Command(_) => {
-                state.open = None;
-                state.open_submenu = None;
-                state.open_select = None;
-            }
+            MenuAction::Command(_) => state.close(),
             // 输入/勾选后保持当前菜单和子菜单，方便连续修改。
             MenuAction::Prompt(_) | MenuAction::Check { .. } => {}
         }
@@ -279,9 +280,7 @@ pub fn draw_panels(
         let inside = panels.iter().any(|panel| panel.contains(click))
             || state.tab_rects.iter().any(|rect| rect.contains(click));
         if !inside {
-            state.open = None;
-            state.open_submenu = None;
-            state.open_select = None;
+            state.close();
         }
     }
 

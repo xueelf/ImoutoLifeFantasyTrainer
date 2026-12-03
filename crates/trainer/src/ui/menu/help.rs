@@ -9,7 +9,7 @@ use crate::ui::theme;
 use super::widgets::{RowKind, menu_row, option_row, panel_height, panel_shell_plain, popup_panel};
 use super::{
     MENU_ROW_HEIGHT, MENU_WIDTH, MENU_X, MENU_Y, MenuAction, MenuState, OPTION_INSET, ROW_INSET,
-    SelectTarget,
+    Submenu,
 };
 
 pub(super) fn draw_help(
@@ -44,11 +44,7 @@ pub(super) fn draw_help(
     }
     theme::list_separator(ui.painter(), language_rect);
     if response.clicked() {
-        if state.open_select == Some(SelectTarget::Language) {
-            state.open_select = None;
-        } else {
-            state.open_select = Some(SelectTarget::Language);
-        }
+        state.toggle_submenu(Submenu::Language);
     }
     y += MENU_ROW_HEIGHT;
 
@@ -78,7 +74,7 @@ pub(super) fn draw_help(
         y += MENU_ROW_HEIGHT;
     }
 
-    if state.open_select == Some(SelectTarget::Language) {
+    if state.submenu == Some(Submenu::Language) {
         return draw_language_panel(ui, panels, language_rect, language);
     }
     None
