@@ -1,6 +1,6 @@
 //! 三语文案和菜单标签。所有界面文字都从这里取。
 
-use crate::config::feature::{FeatureAction, FeatureDefinition};
+use crate::config::feature::FeatureAction;
 use crate::config::pointer::{FieldId, ItemGroup, NavAction};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -32,7 +32,7 @@ impl Language {
         }
     }
 
-    pub const fn pick(self, zh: &'static str, en: &'static str, ja: &'static str) -> &'static str {
+    pub const fn pick<T: Copy>(self, zh: T, en: T, ja: T) -> T {
         match self {
             Self::Zh => zh,
             Self::En => en,
@@ -231,28 +231,38 @@ pub fn weekday(language: Language, day: i32) -> &'static str {
     }
 }
 
-pub fn feature_text(
-    language: Language,
-    definition: &FeatureDefinition,
-) -> (&'static str, &'static str) {
-    match language {
-        Language::Zh => (definition.effect, definition.description),
-        Language::En => match definition.action {
-            FeatureAction::InstantWin => ("Battle Ends in 5 Seconds", "Win the battle instantly"),
-            FeatureAction::Invincibility => ("AT Field", "Immune to battle damage"),
-            FeatureAction::TripleSpeed => ("Three Times Faster", "Triple game speed"),
-            FeatureAction::TimeStop => ("The World", "Stop game time"),
-            FeatureAction::UnlimitedBaths => ("Unlimited Baths", "Unlimited baths"),
-            FeatureAction::UnlimitedTea => ("Unlimited Tea", "Unlimited tea"),
-        },
-        Language::Ja => match definition.action {
-            FeatureAction::InstantWin => ("出会って5秒で決着", "戦闘に即勝利"),
-            FeatureAction::Invincibility => ("ATフィールド", "戦闘ダメージ無効"),
-            FeatureAction::TripleSpeed => ("3倍速", "ゲーム速度3倍"),
-            FeatureAction::TimeStop => ("ザ・ワールド", "ゲーム時間を停止"),
-            FeatureAction::UnlimitedBaths => ("入浴し放題", "入浴回数無制限"),
-            FeatureAction::UnlimitedTea => ("お茶し放題", "お茶回数無制限"),
-        },
+pub fn feature_text(language: Language, action: FeatureAction) -> (&'static str, &'static str) {
+    match action {
+        FeatureAction::InstantWin => language.pick(
+            ("见面5秒结束战斗", "战斗直接胜利"),
+            ("Battle Ends in 5 Seconds", "Win the battle instantly"),
+            ("出会って5秒で決着", "戦闘に即勝利"),
+        ),
+        FeatureAction::Invincibility => language.pick(
+            ("AT力场", "免疫战斗伤害"),
+            ("AT Field", "Immune to battle damage"),
+            ("ATフィールド", "戦闘ダメージ無効"),
+        ),
+        FeatureAction::TripleSpeed => language.pick(
+            ("三倍速", "游戏速度三倍"),
+            ("Three Times Faster", "Triple game speed"),
+            ("3倍速", "ゲーム速度3倍"),
+        ),
+        FeatureAction::TimeStop => language.pick(
+            ("砸瓦鲁多", "停止游戏时间"),
+            ("The World", "Stop game time"),
+            ("ザ・ワールド", "ゲーム時間を停止"),
+        ),
+        FeatureAction::UnlimitedBaths => language.pick(
+            ("无限洗澡", "洗澡不限次数"),
+            ("Unlimited Baths", "Unlimited baths"),
+            ("入浴し放題", "入浴回数無制限"),
+        ),
+        FeatureAction::UnlimitedTea => language.pick(
+            ("无限泡茶", "泡茶不限次数"),
+            ("Unlimited Tea", "Unlimited tea"),
+            ("お茶し放題", "お茶回数無制限"),
+        ),
     }
 }
 
@@ -278,24 +288,17 @@ mod tests {
 
     #[test]
     fn feature_names_keep_source_references() {
-        fn find(action: FeatureAction) -> &'static FeatureDefinition {
-            crate::config::feature::FEATURES
-                .iter()
-                .find(|feature| feature.action == action)
-                .expect("feature definition")
-        }
-
-        let winner = find(FeatureAction::InstantWin);
+        let winner = FeatureAction::InstantWin;
         assert_eq!(
             feature_text(Language::En, winner).0,
             "Battle Ends in 5 Seconds"
         );
         assert_eq!(feature_text(Language::Ja, winner).0, "出会って5秒で決着");
 
-        let speed = find(FeatureAction::TripleSpeed);
+        let speed = FeatureAction::TripleSpeed;
         assert_eq!(feature_text(Language::En, speed).0, "Three Times Faster");
 
-        let time_stop = find(FeatureAction::TimeStop);
+        let time_stop = FeatureAction::TimeStop;
         assert_eq!(feature_text(Language::En, time_stop).0, "The World");
         assert_eq!(feature_text(Language::Ja, time_stop).0, "ザ・ワールド");
     }

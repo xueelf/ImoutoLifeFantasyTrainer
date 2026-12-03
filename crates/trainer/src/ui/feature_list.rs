@@ -26,7 +26,7 @@ pub fn draw(
     let key_font = theme::mono(12.0);
 
     for (index, view) in views.iter().enumerate() {
-        let (effect, description) = i18n::feature_text(language, view.definition);
+        let (effect, description) = i18n::feature_text(language, view.definition.action);
         let row = Rect::from_min_size(
             egui::pos2(rect.left(), list_top + index as f32 * row_height),
             egui::vec2(rect.width(), row_height),

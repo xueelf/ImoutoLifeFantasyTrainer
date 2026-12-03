@@ -1,4 +1,4 @@
-//! 功能开关定义：热键、效果名和说明。
+//! 功能开关及对应的全局热键。
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FeatureAction {
@@ -37,8 +37,6 @@ impl Hotkey {
 pub struct FeatureDefinition {
     pub action: FeatureAction,
     pub hotkey: Hotkey,
-    pub effect: &'static str,
-    pub description: &'static str,
 }
 
 pub const FEATURES: &[FeatureDefinition] = &[
@@ -46,37 +44,25 @@ pub const FEATURES: &[FeatureDefinition] = &[
     FeatureDefinition {
         action: FeatureAction::InstantWin,
         hotkey: Hotkey::F1,
-        effect: "见面5秒结束战斗",
-        description: "战斗直接胜利",
     },
     FeatureDefinition {
         action: FeatureAction::Invincibility,
         hotkey: Hotkey::F2,
-        effect: "AT力场",
-        description: "免疫战斗伤害",
     },
     FeatureDefinition {
         action: FeatureAction::TripleSpeed,
         hotkey: Hotkey::F3,
-        effect: "三倍速",
-        description: "游戏速度三倍",
     },
     FeatureDefinition {
         action: FeatureAction::TimeStop,
         hotkey: Hotkey::F9,
-        effect: "砸瓦鲁多",
-        description: "停止游戏时间",
     },
     FeatureDefinition {
         action: FeatureAction::UnlimitedBaths,
         hotkey: Hotkey::F10,
-        effect: "无限洗澡",
-        description: "洗澡不限次数",
     },
     FeatureDefinition {
         action: FeatureAction::UnlimitedTea,
         hotkey: Hotkey::F11,
-        effect: "无限泡茶",
-        description: "泡茶不限次数",
     },
 ];
