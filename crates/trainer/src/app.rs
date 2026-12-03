@@ -77,7 +77,6 @@ pub struct TrainerApp {
     prompt_dialog: Option<PromptState>,
     about_dialog: bool,
     error_dialog: Option<String>,
-    startup_error_fatal: bool,
     timeout_dialog: bool,
     last_poll: Option<Instant>,
 }
@@ -135,28 +134,25 @@ impl TrainerApp {
         );
         let mut splash = SplashState::new(&cc.egui_ctx, &assets);
 
-        let (hotkeys, error_dialog) = match HotkeyService::new() {
-            Ok(service) => {
-                let failed = service
-                    .failed()
-                    .iter()
+        let (hotkeys, error_dialog) = match HotkeyService::register() {
+            Ok((service, busy)) if busy.is_empty() => (Some(service), None),
+            Ok((_, busy)) => {
+                let labels = busy
+                    .into_iter()
                     .map(|hotkey| hotkey.label())
                     .collect::<Vec<_>>();
-                let error = if failed.is_empty() {
-                    None
-                } else {
-                    Some(text.hotkeys_busy.replace("{}", &failed.join(", ")))
-                };
-                (Some(service), error)
+                (
+                    None,
+                    Some(text.hotkeys_busy.replace("{}", &labels.join(", "))),
+                )
             }
             Err(error) => (
                 None,
                 Some(text.hotkeys_failed.replace("{}", &error.to_string())),
             ),
         };
-        // 热键不可用时立即停止启动动画并提示，确认后直接退出。
-        let startup_error_fatal = error_dialog.is_some();
-        if startup_error_fatal {
+        // 热键不可用时立即提示，确认后退出。
+        if error_dialog.is_some() {
             splash.stop();
         }
 
@@ -184,7 +180,6 @@ impl TrainerApp {
             prompt_dialog: None,
             about_dialog: false,
             error_dialog,
-            startup_error_fatal,
             timeout_dialog: false,
             last_poll: None,
         }
@@ -206,8 +201,7 @@ impl TrainerApp {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
-        // 启动时热键错误视为致命错误，确认后退出，不再扫描游戏进程。
-        if self.startup_error_fatal {
+        if self.hotkeys.is_none() {
             return;
         }
         if self
@@ -818,12 +812,12 @@ impl TrainerApp {
             return;
         }
 
-        if let Some(message) = self.error_dialog.take() {
-            if !dialogs::draw_error(ui, &message, self.language) {
-                self.error_dialog = Some(message);
-            } else if self.startup_error_fatal {
-                self.startup_error_fatal = false;
-                ctx.send_viewport_cmd(ViewportCommand::Close);
+        if let Some(message) = &self.error_dialog {
+            if dialogs::draw_error(ui, message, self.language) {
+                self.error_dialog = None;
+                if self.hotkeys.is_none() {
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
             }
             return;
         }

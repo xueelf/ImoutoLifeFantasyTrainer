@@ -10,11 +10,10 @@ use crate::config::feature::{FEATURES, FeatureAction, Hotkey};
 pub struct HotkeyService {
     _manager: GlobalHotKeyManager,
     actions: HashMap<u32, FeatureAction>,
-    failed: Vec<Hotkey>,
 }
 
 impl HotkeyService {
-    pub fn new() -> Result<Self> {
+    pub fn register() -> Result<(Self, Vec<Hotkey>)> {
         let manager = GlobalHotKeyManager::new().context("无法创建全局热键管理器")?;
         let mut actions = HashMap::new();
         let mut failed = Vec::new();
@@ -22,22 +21,22 @@ impl HotkeyService {
         for feature in FEATURES {
             let hotkey = HotKey::new(None, code(feature.hotkey));
             // 被其他程序占用的热键只记录下来，由启动流程提示用户。
-            if manager.register(hotkey).is_ok() {
-                actions.insert(hotkey.id(), feature.action);
-            } else {
-                failed.push(feature.hotkey);
+            match manager.register(hotkey) {
+                Ok(()) => {
+                    actions.insert(hotkey.id(), feature.action);
+                }
+                Err(global_hotkey::Error::AlreadyRegistered(_)) => failed.push(feature.hotkey),
+                Err(error) => return Err(error.into()),
             }
         }
 
-        Ok(Self {
-            _manager: manager,
-            actions,
+        Ok((
+            Self {
+                _manager: manager,
+                actions,
+            },
             failed,
-        })
-    }
-
-    pub fn failed(&self) -> &[Hotkey] {
-        &self.failed
+        ))
     }
 
     pub fn poll(&self) -> Vec<FeatureAction> {
