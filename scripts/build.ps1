@@ -28,6 +28,7 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$exe = Join-Path $root "target\$target\release\ImoutoLifeFantasyTrainer.exe"
-$size = [math]::Round((Get-Item $exe).Length / 1MB, 1)
-Write-Host "Built $exe ($size MB)"
+$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+$exe = Get-Item -LiteralPath (Join-Path $targetDir "$target\release\ImoutoLifeFantasyTrainer.exe")
+$size = [math]::Round($exe.Length / 1MB, 1)
+Write-Host "Built $($exe.FullName) ($size MB)"
