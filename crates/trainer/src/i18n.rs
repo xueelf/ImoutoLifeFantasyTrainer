@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(field_label(Language::Ja, FieldId::ImoutoInterest), "機嫌");
         assert_eq!(field_label(Language::Ja, FieldId::ImoutoMood), "性興味");
 
-        for field in FieldId::ALL {
+        for &field in FieldId::ALL {
             for option in field.options() {
                 for language in Language::ALL {
                     assert!(

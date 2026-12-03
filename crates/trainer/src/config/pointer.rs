@@ -81,7 +81,7 @@ const fn option(value: i32, read_only: bool) -> SelectOption {
     SelectOption { value, read_only }
 }
 
-pub const POLICY_OPTIONS: &[SelectOption] = &[
+const POLICY_OPTIONS: &[SelectOption] = &[
     option(1, true),
     option(2, false),
     option(3, false),
@@ -101,7 +101,7 @@ pub const POLICY_OPTIONS: &[SelectOption] = &[
     option(17, false),
 ];
 
-pub const INTEREST_OPTIONS: &[SelectOption] = &[
+const INTEREST_OPTIONS: &[SelectOption] = &[
     option(10, false),
     option(8, false),
     option(6, false),
@@ -110,47 +110,58 @@ pub const INTEREST_OPTIONS: &[SelectOption] = &[
     option(0, false),
 ];
 
-/// 所有菜单与状态面板涉及的游戏字段。
-///
-/// 所有字段都挂在同一个 root 下：`[[module_base + CURRENT_OFFSET] + 0]`。
-#[repr(usize)]
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum FieldId {
-    GreenTea = 0,
-    Coffee,
-    BlackTea,
-    SleepTea,
-    Stimulant,
-    LovePotion,
-    AfterPill,
-    Sweets,
-    Present,
-    AdventureBook,
-    NaughtyBook,
-    Doujinshi,
-    SoftPillow,
-    FeatherMattress,
-    Dumbbell,
-    IronSandals,
-    Condom,
-    Vibrator,
-    Dildo,
-    AnalDildo,
-    Tentacle,
-    TimeDay,
-    TimeHour,
-    TimeMinute,
-    TimeWeek,
-    HouseholdPolicy,
-    ImoutoInterest,
-    ImoutoTrust,
-    ImoutoMood,
-    ImoutoLust,
-    ImoutoCondition,
-    OniichanEnergy,
-    OniichanLust,
-    OniichanStamina,
-    OniichanMoney,
+// 同一张表生成枚举、快照索引和游戏字段偏移。
+macro_rules! define_fields {
+    ($($field:ident => $offset:literal),+ $(,)?) => {
+        #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+        pub enum FieldId { $($field),+ }
+
+        impl FieldId {
+            pub const ALL: &'static [Self] = &[$(Self::$field),+];
+
+            pub const fn offset(self) -> u32 {
+                match self { $(Self::$field => $offset),+ }
+            }
+        }
+    };
+}
+
+define_fields! {
+    GreenTea => 0x168,
+    Coffee => 0x16C,
+    BlackTea => 0x170,
+    SleepTea => 0x174,
+    Stimulant => 0x178,
+    LovePotion => 0x17C,
+    AfterPill => 0x180,
+    Sweets => 0x444,
+    Present => 0x448,
+    AdventureBook => 0x44C,
+    NaughtyBook => 0x450,
+    Doujinshi => 0x454,
+    SoftPillow => 0x458,
+    FeatherMattress => 0x45C,
+    Dumbbell => 0x460,
+    IronSandals => 0x464,
+    Condom => 0x470,
+    Vibrator => 0x474,
+    Dildo => 0x478,
+    AnalDildo => 0x47C,
+    Tentacle => 0x480,
+    TimeDay => 0x280,
+    TimeHour => 0x10,
+    TimeMinute => 0x14,
+    TimeWeek => 0x18,
+    HouseholdPolicy => 0x274,
+    ImoutoInterest => 0x5C,
+    ImoutoTrust => 0x54,
+    ImoutoMood => 0x58,
+    ImoutoLust => 0x198,
+    ImoutoCondition => 0x50,
+    OniichanEnergy => 0x38,
+    OniichanLust => 0x48,
+    OniichanStamina => 0x40,
+    OniichanMoney => 0x1C,
 }
 
 pub const IMOUTO_GRID_FIELDS: [FieldId; 4] = [
@@ -168,91 +179,7 @@ pub const ONIICHAN_GRID_FIELDS: [FieldId; 4] = [
 ];
 
 impl FieldId {
-    pub const COUNT: usize = 35;
-
-    pub const ALL: [Self; Self::COUNT] = [
-        Self::GreenTea,
-        Self::Coffee,
-        Self::BlackTea,
-        Self::SleepTea,
-        Self::Stimulant,
-        Self::LovePotion,
-        Self::AfterPill,
-        Self::Sweets,
-        Self::Present,
-        Self::AdventureBook,
-        Self::NaughtyBook,
-        Self::Doujinshi,
-        Self::SoftPillow,
-        Self::FeatherMattress,
-        Self::Dumbbell,
-        Self::IronSandals,
-        Self::Condom,
-        Self::Vibrator,
-        Self::Dildo,
-        Self::AnalDildo,
-        Self::Tentacle,
-        Self::TimeDay,
-        Self::TimeHour,
-        Self::TimeMinute,
-        Self::TimeWeek,
-        Self::HouseholdPolicy,
-        Self::ImoutoInterest,
-        Self::ImoutoTrust,
-        Self::ImoutoMood,
-        Self::ImoutoLust,
-        Self::ImoutoCondition,
-        Self::OniichanEnergy,
-        Self::OniichanLust,
-        Self::OniichanStamina,
-        Self::OniichanMoney,
-    ];
-
-    pub const fn index(self) -> usize {
-        self as usize
-    }
-
-    pub const fn offset(self) -> u32 {
-        match self {
-            Self::GreenTea => 0x168,
-            Self::Coffee => 0x16C,
-            Self::BlackTea => 0x170,
-            Self::SleepTea => 0x174,
-            Self::Stimulant => 0x178,
-            Self::LovePotion => 0x17C,
-            Self::AfterPill => 0x180,
-            Self::Sweets => 0x444,
-            Self::Present => 0x448,
-            Self::AdventureBook => 0x44C,
-            Self::NaughtyBook => 0x450,
-            Self::Doujinshi => 0x454,
-            Self::SoftPillow => 0x458,
-            Self::FeatherMattress => 0x45C,
-            Self::Dumbbell => 0x460,
-            Self::IronSandals => 0x464,
-            Self::Condom => 0x470,
-            Self::Vibrator => 0x474,
-            Self::Dildo => 0x478,
-            Self::AnalDildo => 0x47C,
-            Self::Tentacle => 0x480,
-            Self::TimeDay => 0x280,
-            Self::TimeHour => 0x10,
-            Self::TimeMinute => 0x14,
-            Self::TimeWeek => 0x18,
-            Self::HouseholdPolicy => 0x274,
-            Self::ImoutoInterest => 0x5C,
-            Self::ImoutoTrust => 0x54,
-            Self::ImoutoMood => 0x58,
-            Self::ImoutoLust => 0x198,
-            Self::ImoutoCondition => 0x50,
-            Self::OniichanEnergy => 0x38,
-            Self::OniichanLust => 0x48,
-            Self::OniichanStamina => 0x40,
-            Self::OniichanMoney => 0x1C,
-        }
-    }
-
-    /// 菜单可写入字段的安全范围，必须覆盖 probe 的字段验证范围。
+    /// 菜单可写入字段的安全范围，应落在 probe 接受的范围内。
     pub const fn bounds(self) -> (i32, i32) {
         match self {
             Self::TimeDay => (1, 999_999),
@@ -329,18 +256,18 @@ impl FieldId {
 
 /// 固定容量的菜单字段快照，按 `FieldId` 索引 O(1) 存取，无堆分配。
 #[derive(Clone, Copy)]
-pub struct MenuValues([i32; FieldId::COUNT]);
+pub struct MenuValues([i32; FieldId::ALL.len()]);
 
 impl Default for MenuValues {
     fn default() -> Self {
-        Self([0; FieldId::COUNT])
+        Self([0; FieldId::ALL.len()])
     }
 }
 
 impl MenuValues {
     pub fn from_root_block(block: &[u8; MENU_BLOCK_SIZE]) -> Self {
         let mut values = Self::default();
-        for field in FieldId::ALL {
+        for &field in FieldId::ALL {
             let offset = field.offset() as usize;
             let raw = [
                 block[offset],
@@ -353,7 +280,7 @@ impl MenuValues {
         values
     }
 
-    /// 用几组已知范围做弱校验。字段还没初始化时返回 false，调用方会等待重试。
+    /// 用几个已知字段的范围做弱校验。
     pub fn is_valid_game_state(&self) -> bool {
         (0..=23).contains(&self.get(FieldId::TimeHour))
             && (0..=59).contains(&self.get(FieldId::TimeMinute))
@@ -365,15 +292,15 @@ impl MenuValues {
     }
 
     pub const fn get(&self, field: FieldId) -> i32 {
-        self.0[field.index()]
+        self.0[field as usize]
     }
 
     pub fn set(&mut self, field: FieldId, value: i32) {
-        self.0[field.index()] = value;
+        self.0[field as usize] = value;
     }
 
     pub fn clear(&mut self) {
-        self.0 = [0; FieldId::COUNT];
+        *self = Self::default();
     }
 }
 
@@ -385,8 +312,8 @@ mod tests {
     #[test]
     fn field_indices_and_offsets_are_consistent() {
         let mut offsets = HashSet::new();
-        for (index, field) in FieldId::ALL.into_iter().enumerate() {
-            assert_eq!(field.index(), index);
+        for (index, &field) in FieldId::ALL.iter().enumerate() {
+            assert_eq!(field as usize, index);
             assert!((field.offset() as usize) + 4 <= MENU_BLOCK_SIZE);
             assert!(
                 offsets.insert(field.offset()),
@@ -402,7 +329,7 @@ mod tests {
         base.set(FieldId::HouseholdPolicy, 1);
         assert!(base.is_valid_game_state());
 
-        for field in FieldId::ALL {
+        for &field in FieldId::ALL {
             let (min, max) = field.bounds();
             let mut low = base;
             low.set(field, min);
