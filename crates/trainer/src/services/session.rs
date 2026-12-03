@@ -39,7 +39,7 @@ impl GameSession {
         self.freeze.take_error()
     }
 
-    pub fn write_field(&self, field: FieldId, value: i32) -> Result<Option<i32>> {
+    pub fn write_field(&self, field: FieldId, value: i32) -> Result<()> {
         let (min, max) = field.bounds();
         if !(min..=max).contains(&value) {
             bail!("数值超出范围：{min}..={max}");

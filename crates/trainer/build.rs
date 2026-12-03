@@ -9,35 +9,19 @@ fn main() {
 
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    // crates/trainer -> crates -> 仓库根目录。workspace 的 target 固定在根目录。
-    let workspace = manifest
-        .parent()
-        .and_then(|path| path.parent())
-        .expect("trainer crate must live under crates/");
-    let target_dir = env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .map(|path| {
-            if path.is_absolute() {
-                path
-            } else {
-                workspace.join(path)
-            }
-        })
-        .unwrap_or_else(|| workspace.join("target"));
-    let target = env::var("TARGET").unwrap();
-    let profile = env::var("PROFILE").unwrap();
-    // 修改器会内嵌 speedhack.dll。Debug 构建时如果还没有编译 DLL，就退回 release 版本。
-    let mut speedhack_dll = target_dir
-        .join(&target)
-        .join(&profile)
-        .join("speedhack.dll");
+    // OUT_DIR 位于 <profile>/build/<crate-hash>/out，同一配置的 DLL 位于 <profile>/deps。
+    let profile_dir = out
+        .ancestors()
+        .nth(3)
+        .expect("missing Cargo profile directory");
+    let mut speedhack_dll = profile_dir.join("deps/speedhack.dll");
     if !speedhack_dll.exists() {
         // 后续生成当前配置的 DLL 时，Cargo 也需要重新嵌入它。
         println!("cargo:rerun-if-changed={}", speedhack_dll.display());
-        speedhack_dll = target_dir
-            .join(&target)
-            .join("release")
-            .join("speedhack.dll");
+        speedhack_dll = profile_dir
+            .parent()
+            .unwrap()
+            .join("release/deps/speedhack.dll");
     }
     assert!(
         speedhack_dll.exists(),

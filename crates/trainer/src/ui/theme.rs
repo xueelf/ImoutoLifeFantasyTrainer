@@ -38,13 +38,12 @@ pub fn measure(ui: &egui::Ui, text: &str, font: FontId) -> Vec2 {
         .size()
 }
 
-pub fn panel(painter: &Painter, rect: Rect, radius: f32, offset: Vec2) {
-    if offset != Vec2::ZERO {
-        painter.rect_filled(rect.translate(offset), CornerRadius::from(radius), SHADOW);
-    }
+pub fn panel(painter: &Painter, rect: Rect, shadow: Color32) {
+    let radius = CornerRadius::same(12);
+    painter.rect_filled(rect.translate(Vec2::splat(4.0)), radius, shadow);
     painter.rect(
         rect,
-        CornerRadius::from(radius),
+        radius,
         MENU_PAPER,
         Stroke::new(2.0, INK),
         StrokeKind::Inside,
@@ -214,7 +213,7 @@ pub fn rotated_texture(
     painter.add(Shape::mesh(mesh));
 }
 
-pub fn keycap(painter: &Painter, rect: Rect, label: &str, active: bool, font: FontId) {
+pub fn keycap(painter: &Painter, rect: Rect, label: impl ToString, active: bool, font: FontId) {
     if !active {
         painter.rect_filled(
             rect.translate(Vec2::new(1.5, 1.5)),
@@ -250,7 +249,7 @@ pub fn button(
     primary: bool,
     id: egui::Id,
 ) -> egui::Response {
-    let response = ui.interact(rect, id, egui::Sense::click());
+    let response = ui.interact(rect, id, egui::Sense::CLICK);
     let fill = if primary { INK } else { Color32::WHITE };
     let text_color = if primary { PAPER } else { INK };
     ui.painter().rect(

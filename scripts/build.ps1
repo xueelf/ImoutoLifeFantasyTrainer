@@ -3,9 +3,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
 if (-not $MinGWPath) {
     throw 'MinGWPath is required. Pass -MinGWPath <path to mingw32\bin>.'
 }
+
 $MinGWPath = (Resolve-Path -LiteralPath $MinGWPath).ProviderPath
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
@@ -28,7 +30,11 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$targetDir = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { 'target' }
+$metadata = cargo +stable-x86_64-pc-windows-gnu metadata --locked --no-deps --format-version 1
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+$targetDir = ($metadata | ConvertFrom-Json).target_directory
 $exe = Get-Item -LiteralPath (Join-Path $targetDir "$target\release\ImoutoLifeFantasyTrainer.exe")
 $size = [math]::Round($exe.Length / 1MB, 1)
 Write-Host "Built $($exe.FullName) ($size MB)"

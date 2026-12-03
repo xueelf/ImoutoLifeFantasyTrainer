@@ -26,7 +26,6 @@ pub(super) fn draw_items(
             rect,
             i18n::item_group_label(language, group),
             RowKind::Group,
-            true,
             ("item-group", index),
         );
         if index + 1 < ItemGroup::ALL.len() {
@@ -61,19 +60,11 @@ pub(super) fn draw_items(
                     MenuAction::Prompt(field),
                 )
             };
-            let enabled = !field.is_read_only();
-            let response = menu_row(
-                ui,
-                rect,
-                i18n::field_label(language, field),
-                kind,
-                enabled,
-                field,
-            );
+            let response = menu_row(ui, rect, i18n::field_label(language, field), kind, field);
             if index + 1 < fields.len() {
                 theme::list_separator(ui.painter(), rect);
             }
-            if response.clicked() && enabled {
+            if response.clicked() {
                 return Some(action);
             }
         }

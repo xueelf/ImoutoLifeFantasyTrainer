@@ -12,7 +12,7 @@ use crate::config;
 use crate::config::feature::{self, FeatureAction};
 use crate::config::pointer::{FieldId, MenuValues, NavAction};
 use crate::i18n::{self, Language};
-use crate::services::assets::AssetService;
+use crate::services::assets::{AssetService, load_texture};
 use crate::services::hotkeys::HotkeyService;
 use crate::services::probe;
 use crate::services::session::GameSession;
@@ -69,7 +69,6 @@ pub struct TrainerApp {
     cover_flip: f32,
     icon_texture: Option<TextureHandle>,
     multi_images: Vec<TextureHandle>,
-    multi_selection: Vec<usize>,
     intro_sound_played: bool,
     radio_image: Option<TextureHandle>,
     splash: SplashState,
@@ -84,6 +83,9 @@ impl TrainerApp {
     pub fn new(cc: &eframe::CreationContext<'_>, assets: AssetService, language: Language) -> Self {
         let text = i18n::strings(language);
         install_fonts(&cc.egui_ctx, &assets);
+        // 固定布局随系统 DPI 缩放，额外的界面缩放会将控件推出窗口。
+        cc.egui_ctx
+            .options_mut(|options| options.zoom_with_keyboard = false);
         cc.egui_ctx.set_visuals(egui::Visuals::light());
         cc.egui_ctx.all_styles_mut(|style| {
             style.visuals.window_fill = theme::MENU_PAPER;
@@ -104,47 +106,27 @@ impl TrainerApp {
         let mut cover_textures = HashMap::new();
         let cover_texture = load_texture(
             &cc.egui_ctx,
-            &assets,
             config::COVER_PLACEHOLDER,
             assets.card(config::COVER_PLACEHOLDER),
         );
         if let Some(texture) = cover_texture {
             cover_textures.insert(config::COVER_PLACEHOLDER, texture);
         }
-        let icon_texture = load_texture(&cc.egui_ctx, &assets, "app-icon", assets.icon());
+        let icon_texture = load_texture(&cc.egui_ctx, "app-icon", assets.icon());
         let multi_images = assets
             .sd_images_excluding("sd_icon01.png")
             .into_iter()
-            .enumerate()
-            .filter_map(|(index, (name, bytes))| {
-                load_texture(
-                    &cc.egui_ctx,
-                    &assets,
-                    &format!("state-multi-{index}-{name}"),
-                    Some(bytes),
-                )
-            })
+            .filter_map(|(name, bytes)| load_texture(&cc.egui_ctx, name, Some(bytes)))
             .collect();
-        let radio_image = load_texture(
-            &cc.egui_ctx,
-            &assets,
-            "state-radio",
-            assets.sd("sd_icon01.png"),
-        );
+        let radio_image = load_texture(&cc.egui_ctx, "state-radio", assets.sd("sd_icon01.png"));
         let mut splash = SplashState::new(&cc.egui_ctx, &assets);
 
         let (hotkeys, error_dialog) = match HotkeyService::register() {
             Ok((service, busy)) if busy.is_empty() => (Some(service), None),
-            Ok((_, busy)) => {
-                let labels = busy
-                    .into_iter()
-                    .map(|hotkey| hotkey.label())
-                    .collect::<Vec<_>>();
-                (
-                    None,
-                    Some(text.hotkeys_busy.replace("{}", &labels.join(", "))),
-                )
-            }
+            Ok((_, busy)) => (
+                None,
+                Some(text.hotkeys_busy.replace("{}", &busy.join(", "))),
+            ),
             Err(error) => (
                 None,
                 Some(text.hotkeys_failed.replace("{}", &error.to_string())),
@@ -171,7 +153,6 @@ impl TrainerApp {
             cover_flip: 0.0,
             icon_texture,
             multi_images,
-            multi_selection: Vec::new(),
             intro_sound_played: false,
             radio_image,
             splash,
@@ -208,7 +189,7 @@ impl TrainerApp {
             .is_some_and(|session| !session.process.is_alive())
         {
             self.game_count = 0;
-            self.detach(ctx);
+            self.detach();
         }
         self.handle_freeze_error();
         // 进程扫描每秒最多一次，避免频繁创建 Toolhelp 快照。
@@ -245,11 +226,11 @@ impl TrainerApp {
         let count = self.game_count;
         if count >= 2 {
             // 多开时先断开当前会话，等只剩一个进程再重新附加。
-            self.detach(ctx);
+            self.detach();
             self.game_wait_started = None;
             self.splash.stop();
             if previous_count != count {
-                self.multi_selection = select_multi_images(self.multi_images.len(), count);
+                fastrand::shuffle(&mut self.multi_images);
                 if previous_count < 2 {
                     self.menu_state.close();
                     self.play_intro_sound();
@@ -258,9 +239,8 @@ impl TrainerApp {
             return;
         }
 
-        self.multi_selection.clear();
         let Some(game) = games.into_iter().next() else {
-            self.detach(ctx);
+            self.detach();
             return;
         };
         let Some(values) = game.values else {
@@ -269,7 +249,7 @@ impl TrainerApp {
             if start.elapsed() >= Duration::from_secs(5) {
                 self.splash.stop();
             }
-            self.detach(ctx);
+            self.detach();
             return;
         };
 
@@ -279,13 +259,12 @@ impl TrainerApp {
             .is_some_and(|session| session.process.pid == game.process.pid)
         {
             // 游戏没有切换进程时，直接采用本次扫描读到的菜单值快照。
-            self.game_wait_started = None;
             self.menu_values = values;
             return;
         }
 
         // 新进程：先清理旧会话，再按 PID 恢复未知的变速状态。
-        self.detach(ctx);
+        self.detach();
         let speed_unknown = self.unknown_speed_pids.contains(&game.process.pid);
         self.session = Some(GameSession::new(game.process, speed_unknown));
         self.menu_values = values;
@@ -296,7 +275,7 @@ impl TrainerApp {
         self.play_intro_sound();
     }
 
-    fn detach(&mut self, ctx: &egui::Context) {
+    fn detach(&mut self) {
         let Some(mut session) = self.session.take() else {
             return;
         };
@@ -311,10 +290,9 @@ impl TrainerApp {
         for feature in &mut self.features {
             feature.is_on = false;
         }
-        self.menu_values.clear();
         self.menu_state.close();
         self.prompt_dialog = None;
-        self.set_cover_placeholder(ctx);
+        self.cover_name = config::COVER_PLACEHOLDER;
 
         if report_speed_error && let Some(error) = speed_error {
             let message = self
@@ -415,11 +393,8 @@ impl TrainerApp {
             return;
         };
         match session.write_field(field, value) {
-            Ok(week) => {
+            Ok(()) => {
                 self.menu_values.set(field, value);
-                if let Some(week) = week {
-                    self.menu_values.set(FieldId::TimeWeek, week);
-                }
                 self.play_sound(sound);
             }
             Err(error) => {
@@ -459,35 +434,15 @@ impl TrainerApp {
             || self.timeout_dialog
     }
 
-    fn set_cover(&mut self, ctx: &egui::Context, name: &'static str, bytes: Option<&'static [u8]>) {
+    fn load_random_cover(&mut self, ctx: &egui::Context) {
+        let Some((name, bytes)) = self.assets.random_card_excluding(self.cover_name) else {
+            return;
+        };
         self.cover_name = name;
         if let std::collections::hash_map::Entry::Vacant(entry) = self.cover_textures.entry(name)
-            && let Some(texture) = load_texture(ctx, &self.assets, name, bytes)
+            && let Some(texture) = load_texture(ctx, name, Some(bytes))
         {
             entry.insert(texture);
-        }
-    }
-
-    fn set_cover_placeholder(&mut self, ctx: &egui::Context) {
-        self.set_cover(
-            ctx,
-            config::COVER_PLACEHOLDER,
-            self.assets.card(config::COVER_PLACEHOLDER),
-        );
-    }
-
-    fn load_random_cover(&mut self, ctx: &egui::Context) {
-        if let Some((name, bytes)) = self.assets.random_card_excluding(None) {
-            self.set_cover(ctx, name, Some(bytes));
-        }
-    }
-
-    fn cycle_cover(&mut self, ctx: &egui::Context) {
-        let current = Some(self.cover_name);
-        if let Some((name, bytes)) = self.assets.random_card_excluding(current) {
-            self.set_cover(ctx, name, Some(bytes));
-            self.cover_flip = COVER_FLIP_SECS;
-            self.play_sound(Sound::Select);
         }
     }
 
@@ -561,11 +516,7 @@ impl TrainerApp {
             Pos2::new(config::WINDOW_WIDTH - CLOSE_X_OFFSET, CLOSE_Y),
             Vec2::splat(CLOSE_SIZE),
         );
-        let close = ui.interact(
-            close_rect,
-            ui.scope_id().with("header-close"),
-            Sense::click(),
-        );
+        let close = ui.interact(close_rect, ui.scope_id().with("header-close"), Sense::CLICK);
         let close_center = Pos2::new(close_rect.right() - 8.0, close_rect.center().y);
         let close_color = if close.hovered() {
             theme::INK
@@ -596,7 +547,7 @@ impl TrainerApp {
                 ),
             ),
             ui.scope_id().with("header-drag"),
-            Sense::drag(),
+            Sense::DRAG,
         );
         if drag.drag_started() {
             ctx.send_viewport_cmd(ViewportCommand::StartDrag);
@@ -613,7 +564,7 @@ impl TrainerApp {
             hit,
             ui.scope_id().with("cover"),
             if interactive {
-                Sense::click()
+                Sense::CLICK
             } else {
                 Sense::hover()
             },
@@ -623,8 +574,9 @@ impl TrainerApp {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if response.clicked() && interactive {
-            let ctx = ui.ctx().clone();
-            self.cycle_cover(&ctx);
+            self.load_random_cover(ui.ctx());
+            self.cover_flip = COVER_FLIP_SECS;
+            self.play_sound(Sound::Select);
         }
 
         let dt = ui.input(|input| input.stable_dt).min(0.1);
@@ -751,7 +703,6 @@ impl TrainerApp {
                 state_rect,
                 kind,
                 &self.multi_images,
-                &self.multi_selection,
                 self.radio_image.as_ref(),
                 self.language,
             );
@@ -829,21 +780,22 @@ impl TrainerApp {
 }
 
 impl eframe::App for TrainerApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
-        self.poll(&ctx);
+    fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.poll(ctx);
         self.poll_hotkeys();
         self.tick_splash();
+        ctx.request_repaint_after(Duration::from_millis(100));
+    }
 
+    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let full = ui.max_rect();
         ui.painter().rect_filled(full, 0.0, theme::PAPER);
 
         if self.splash.active {
             if self.splash.draw(ui, self.language) {
                 ctx.send_viewport_cmd(ViewportCommand::Close);
-                return;
             }
-            ctx.request_repaint_after(Duration::from_millis(100));
             return;
         }
 
@@ -860,8 +812,7 @@ impl eframe::App for TrainerApp {
         self.draw_content(ui);
         self.draw_footer(ui);
 
-        if self.menu_state.open.is_some()
-            && !dialog_open
+        if !dialog_open
             && let Some(action) =
                 menu::draw_panels(ui, &self.menu_values, &mut self.menu_state, self.language)
         {
@@ -869,7 +820,6 @@ impl eframe::App for TrainerApp {
         }
 
         self.draw_dialogs(&ctx, ui);
-        ctx.request_repaint_after(Duration::from_millis(100));
     }
 }
 
@@ -906,22 +856,4 @@ fn install_fonts(ctx: &egui::Context, assets: &AssetService) {
             FontId::new(24.0, FontFamily::Proportional),
         );
     });
-}
-
-fn select_multi_images(available: usize, count: usize) -> Vec<usize> {
-    let mut indices: Vec<usize> = (0..available).collect();
-    fastrand::shuffle(&mut indices);
-    indices.truncate(count);
-    indices
-}
-
-fn load_texture(
-    ctx: &egui::Context,
-    assets: &AssetService,
-    name: &str,
-    bytes: Option<&'static [u8]>,
-) -> Option<TextureHandle> {
-    let bytes = bytes?;
-    let image = assets.load_color_image(bytes).ok()?;
-    Some(ctx.load_texture(name, image, egui::TextureOptions::LINEAR))
 }

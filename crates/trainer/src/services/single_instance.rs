@@ -1,39 +1,17 @@
 //! 用命名互斥锁限制同时只运行一个修改器。
 
-use anyhow::{Context, Result};
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
+use std::os::windows::io::{FromRawHandle, OwnedHandle};
+use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::core::PCWSTR;
+use windows::core::{Result, w};
 
-use crate::services::win32::to_wide;
+pub fn acquire() -> Result<Option<OwnedHandle>> {
+    // SAFETY: 名称是静态、以 NUL 结尾的 UTF-16 字符串。
+    let handle = unsafe { CreateMutexW(None, false, w!("Local\\ImoutoLifeFantasyTrainer")) }?;
 
-pub struct SingleInstance {
-    handle: HANDLE,
-}
-
-impl SingleInstance {
-    pub fn acquire() -> Result<Option<Self>> {
-        let name = to_wide("Local\\ImoutoLifeFantasyTrainer");
-        // SAFETY: name 是以 NUL 结尾的 UTF-16 字符串。
-        // 每会话互斥锁不用设置安全属性。
-        let handle = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) }
-            .context("无法创建单实例互斥锁")?;
-
-        // ERROR_ALREADY_EXISTS 表示已有实例在运行。句柄仍然要关闭，否则会泄漏。
-        // SAFETY: GetLastError 没有前置条件，调用完马上读取即可。
-        if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
-            // SAFETY: handle 是 CreateMutexW 返回的，这个分支之后不再用。
-            let _ = unsafe { CloseHandle(handle) };
-            return Ok(None);
-        }
-
-        Ok(Some(Self { handle }))
-    }
-}
-
-impl Drop for SingleInstance {
-    fn drop(&mut self) {
-        // SAFETY: self.handle 归本结构体所有，这里只关一次。
-        let _ = unsafe { CloseHandle(self.handle) };
-    }
+    // SAFETY: 紧接 CreateMutexW 读取当前线程的错误码。
+    let already_running = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+    // SAFETY: 即使互斥锁已存在，CreateMutexW 也返回一个属于调用方的句柄。
+    let mutex = unsafe { OwnedHandle::from_raw_handle(handle.0) };
+    Ok((!already_running).then_some(mutex))
 }

@@ -127,7 +127,7 @@ impl FreezeService {
         Ok(())
     }
 
-    pub fn write_value(&self, field: FieldId, value: i32) -> Result<Option<i32>> {
+    pub fn write_value(&self, field: FieldId, value: i32) -> Result<()> {
         let mut state = self.worker.lock();
         let root = self.process.resolve_root()?;
         let mut write = |field: FieldId, value| -> Result<()> {
@@ -139,11 +139,10 @@ impl FreezeService {
             Ok(())
         };
         write(field, value)?;
-        let week = (field == FieldId::TimeDay).then(|| weekday_index(value));
-        if let Some(week) = week {
-            write(FieldId::TimeWeek, week)?;
+        if field == FieldId::TimeDay {
+            write(FieldId::TimeWeek, weekday_index(value))?;
         }
-        Ok(week)
+        Ok(())
     }
 
     pub fn unlock_all(&self) {

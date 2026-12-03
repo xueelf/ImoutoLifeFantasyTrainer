@@ -32,7 +32,7 @@ pub fn draw(
             egui::vec2(rect.width(), row_height),
         );
         let response = if interactive {
-            ui.interact(row, ui.scope_id().with(("feature", index)), Sense::click())
+            ui.interact(row, ui.scope_id().with(("feature", index)), Sense::CLICK)
                 .on_hover_cursor(egui::CursorIcon::PointingHand)
         } else {
             ui.interact(row, ui.scope_id().with(("feature", index)), Sense::hover())
@@ -93,7 +93,7 @@ pub fn draw(
         theme::keycap(
             ui.painter(),
             key_rect,
-            view.definition.hotkey.label(),
+            view.definition.hotkey,
             view.is_on,
             key_font.clone(),
         );

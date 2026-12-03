@@ -136,7 +136,7 @@ pub fn draw_tabs(
             rect,
             ui.scope_id().with(("menu-tab", index)),
             if can_interact {
-                Sense::click()
+                Sense::CLICK
             } else {
                 Sense::hover()
             },
@@ -211,47 +211,45 @@ pub fn draw_panels(
 
     if let Some(panel) = panels.first() {
         let tab_rect = state.tab_rects[open.index()];
-        if tab_rect != Rect::NOTHING {
-            let cx = tab_rect
-                .center()
-                .x
-                .clamp(panel.left() + 16.0, panel.right() - 16.0);
-            // 顶边切口要盖住 2px 描边。奇数偏移可避免折线落到描边下方。
-            let border_y = panel.top() + 1.0;
-            let patch = 14.0;
-            let base_half = 6.0;
-            let apex_y = panel.top() - 6.0;
-            // 先盖住顶边，再用一条折线同时描出顶边和指针。
-            ui.painter().rect_filled(
-                Rect::from_min_max(
-                    egui::pos2(cx - patch, panel.top() - 0.5),
-                    egui::pos2(cx + patch, panel.top() + 3.0),
-                ),
-                0.0,
-                theme::MENU_PAPER,
-            );
-            ui.painter().add(egui::Shape::convex_polygon(
-                vec![
-                    egui::pos2(cx - base_half, panel.top() + 3.0),
-                    egui::pos2(cx - base_half, border_y),
-                    egui::pos2(cx, apex_y),
-                    egui::pos2(cx + base_half, border_y),
-                    egui::pos2(cx + base_half, panel.top() + 3.0),
-                ],
-                theme::MENU_PAPER,
-                Stroke::NONE,
-            ));
-            ui.painter().add(egui::Shape::line(
-                vec![
-                    egui::pos2(cx - patch, border_y),
-                    egui::pos2(cx - base_half, border_y),
-                    egui::pos2(cx, apex_y),
-                    egui::pos2(cx + base_half, border_y),
-                    egui::pos2(cx + patch, border_y),
-                ],
-                Stroke::new(2.0, theme::INK),
-            ));
-        }
+        let cx = tab_rect
+            .center()
+            .x
+            .clamp(panel.left() + 16.0, panel.right() - 16.0);
+        // 顶边切口要盖住 2px 描边。奇数偏移可避免折线落到描边下方。
+        let border_y = panel.top() + 1.0;
+        let patch = 14.0;
+        let base_half = 6.0;
+        let apex_y = panel.top() - 6.0;
+        // 先盖住顶边，再用一条折线同时描出顶边和指针。
+        ui.painter().rect_filled(
+            Rect::from_min_max(
+                egui::pos2(cx - patch, panel.top() - 0.5),
+                egui::pos2(cx + patch, panel.top() + 3.0),
+            ),
+            0.0,
+            theme::MENU_PAPER,
+        );
+        ui.painter().add(egui::Shape::convex_polygon(
+            vec![
+                egui::pos2(cx - base_half, panel.top() + 3.0),
+                egui::pos2(cx - base_half, border_y),
+                egui::pos2(cx, apex_y),
+                egui::pos2(cx + base_half, border_y),
+                egui::pos2(cx + base_half, panel.top() + 3.0),
+            ],
+            theme::MENU_PAPER,
+            Stroke::NONE,
+        ));
+        ui.painter().add(egui::Shape::line(
+            vec![
+                egui::pos2(cx - patch, border_y),
+                egui::pos2(cx - base_half, border_y),
+                egui::pos2(cx, apex_y),
+                egui::pos2(cx + base_half, border_y),
+                egui::pos2(cx + patch, border_y),
+            ],
+            Stroke::new(2.0, theme::INK),
+        ));
     }
 
     if let Some(action) = action {
@@ -284,4 +282,71 @@ pub fn draw_panels(
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Event, Key, Modifiers, PointerButton};
+
+    #[test]
+    fn menus_respond_to_pointer_clicks_only() {
+        let ctx = egui::Context::default();
+        let mut state = MenuState::default();
+        let frame = |state: &mut MenuState, events| {
+            let input = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut action = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                draw_tabs(ui, state, true, true, Language::En);
+                action = draw_panels(ui, &MenuValues::default(), state, Language::En);
+            });
+            output.textures_delta.clear();
+            assert!(ctx.memory(|memory| memory.focused().is_none()));
+            action
+        };
+        let click = |state: &mut MenuState, pos| {
+            let mut action = None;
+            for pressed in [true, false] {
+                action = frame(
+                    state,
+                    vec![Event::PointerButton {
+                        pos,
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+            }
+            action
+        };
+
+        frame(&mut state, vec![]);
+        for open in [None, Some(MenuTab::Help)] {
+            if open.is_some() {
+                let help = state.tab_rects[MenuTab::Help.index()].center();
+                click(&mut state, help);
+            }
+            for key in [Key::Tab, Key::ArrowDown, Key::Enter, Key::Space] {
+                let action = frame(
+                    &mut state,
+                    vec![Event::Key {
+                        key,
+                        physical_key: None,
+                        pressed: true,
+                        repeat: false,
+                        modifiers: Modifiers::NONE,
+                    }],
+                );
+                assert!(action.is_none() && state.open == open);
+            }
+        }
+        let about = egui::pos2(MENU_X + MENU_WIDTH / 2.0, MENU_Y + 3.5 * MENU_ROW_HEIGHT);
+        assert!(matches!(
+            click(&mut state, about),
+            Some(MenuAction::Command(NavAction::About))
+        ));
+    }
 }

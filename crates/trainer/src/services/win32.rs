@@ -4,7 +4,7 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     MB_ICONINFORMATION, MB_OK, MessageBoxW, SW_SHOWNORMAL,
 };
-use windows::core::PCWSTR;
+use windows::core::{PCWSTR, w};
 
 pub fn to_wide(value: &str) -> Vec<u16> {
     value.encode_utf16().chain(std::iter::once(0)).collect()
@@ -16,13 +16,12 @@ pub fn from_wide(value: &[u16]) -> String {
 }
 
 pub fn open_url(url: &str) {
-    let operation = to_wide("open");
     let target = to_wide(url);
     // SAFETY: 两个 UTF-16 字符串都以 NUL 结尾，调用期间有效。
     unsafe {
         ShellExecuteW(
             None,
-            PCWSTR(operation.as_ptr()),
+            w!("open"),
             PCWSTR(target.as_ptr()),
             PCWSTR::null(),
             PCWSTR::null(),

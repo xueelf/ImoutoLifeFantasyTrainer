@@ -19,8 +19,7 @@ use std::sync::Arc;
 use crate::app::TrainerApp;
 use crate::i18n::Language;
 use crate::services::assets::AssetService;
-use crate::services::single_instance::SingleInstance;
-use crate::services::win32;
+use crate::services::{single_instance, win32};
 
 fn load_window_icon(assets: &AssetService) -> Option<egui::IconData> {
     let bytes = assets.icon()?;
@@ -34,26 +33,27 @@ fn load_window_icon(assets: &AssetService) -> Option<egui::IconData> {
 }
 
 fn main() -> eframe::Result {
+    let language = Language::detect();
+    let text = i18n::strings(language);
     // 单实例锁同时保护全局热键和游戏内存写入，避免两个修改器争用资源。
-    let _instance = match SingleInstance::acquire() {
-        Ok(Some(instance)) => instance,
+    let instance_mutex = match single_instance::acquire() {
+        Ok(Some(mutex)) => mutex,
         Ok(None) => {
-            win32::message_box("提示", "修改器已经在运行。");
+            win32::message_box(text.notice, text.already_running);
             return Ok(());
         }
         Err(error) => {
-            win32::message_box("错误", &format!("创建单实例锁失败：{error}"));
+            win32::message_box(text.error_title, &format!("{}\n{error}", text.mutex_failed));
             return Ok(());
         }
     };
 
     let assets = AssetService::new();
-    let language = Language::detect();
-    let title = i18n::strings(language).title;
     // 固定尺寸、无系统标题栏，窗口装饰全部由 egui 绘制。
     let mut viewport = egui::ViewportBuilder::default()
         .with_inner_size([config::WINDOW_WIDTH, config::WINDOW_HEIGHT])
         .with_resizable(false)
+        .with_maximize_button(false)
         .with_decorations(false);
 
     if let Some(icon) = load_window_icon(&assets) {
@@ -66,15 +66,16 @@ fn main() -> eframe::Result {
     };
 
     let result = eframe::run_native(
-        title,
+        text.title,
         options,
         Box::new(move |cc| Ok(Box::new(TrainerApp::new(cc, assets, language)))),
     );
 
     // 没有控制台窗口时，启动错误只能靠消息框告诉用户。
     if let Err(error) = &result {
-        win32::message_box("错误", &format!("修改器启动失败：{error}"));
+        win32::message_box(text.error_title, &format!("{}\n{error}", text.start_failed));
     }
 
+    drop(instance_mutex);
     result
 }

@@ -56,19 +56,39 @@ macro_rules! define_strings {
 
 define_strings! {
     title => ["妹相随修改器", "Imouto Life Fantasy Trainer", "妹相随トレーナー"],
-    subtitle => ["黑白世界的缤纷冒险", "A colorful adventure in a monochrome world", "モノクロ世界のカラフルな冒険"],
+    subtitle => [
+        "黑白世界的缤纷冒险",
+        "A colorful adventure in a monochrome world",
+        "モノクロ世界のカラフルな冒険"
+    ],
     connected => ["已连接游戏", "Game connected", "ゲームに接続済み"],
-    multi_detected => ["检测到 {} 个游戏进程", "{} game processes detected", "{} 個のゲームプロセスを検出"],
+    multi_detected => [
+        "检测到 {} 个游戏进程",
+        "{} game processes detected",
+        "{} 個のゲームプロセスを検出"
+    ],
     game_found => ["已找到游戏", "Game found", "ゲームを検出"],
     waiting_game => ["等待游戏", "Waiting for game", "ゲームを待機中"],
     close => ["关闭", "Close", "閉じる"],
     features => ["功能清单", "Features", "機能一覧"],
-    hint_attached => ["点击行或按热键切换", "Click a row or press a hotkey", "行をクリック、またはホットキーで切替"],
+    hint_attached => [
+        "点击行或按热键切换",
+        "Click a row or press a hotkey",
+        "行をクリック、またはホットキーで切替"
+    ],
     hint_multi => ["多开", "Multiple", "多重起動"],
     hint_reading => ["读取中", "Reading", "読み込み中"],
     hint_disconnected => ["未连接", "Not connected", "未接続"],
-    footer_hotkeys => ["F1–F3 / F9–F11 全局热键", "F1–F3 / F9–F11 global hotkeys", "F1–F3 / F9–F11 グローバルホットキー"],
-    footer_multi => ["只保留一个游戏窗口", "Keep only one game window", "ゲームウィンドウを1つだけ残す"],
+    footer_hotkeys => [
+        "F1–F3 / F9–F11 全局热键",
+        "F1–F3 / F9–F11 global hotkeys",
+        "F1–F3 / F9–F11 グローバルホットキー"
+    ],
+    footer_multi => [
+        "只保留一个游戏窗口",
+        "Keep only one game window",
+        "ゲームウィンドウを1つだけ残す"
+    ],
     footer_refreshing => ["每秒刷新", "Refreshes every second", "毎秒更新"],
     footer_waiting => ["等待游戏进程", "Waiting for game process", "ゲームプロセスを待機中"],
     tab_items => ["道具", "Items", "アイテム"],
@@ -92,25 +112,85 @@ define_strings! {
     about => ["关于", "About", "このアプリについて"],
     tech_stack => ["第三方组件", "Third-party components", "サードパーティコンポーネント"],
     about_powered => ["Powered by Rust", "Powered by Rust", "Powered by Rust"],
-    copyright => ["Copyright © 2025-2026 by Yuki", "Copyright © 2025-2026 by Yuki", "Copyright © 2025-2026 by Yuki"],
+    copyright => [
+        "Copyright © 2025-2026 by Yuki",
+        "Copyright © 2025-2026 by Yuki",
+        "Copyright © 2025-2026 by Yuki"
+    ],
     license => ["MIT License", "MIT License", "MIT License"],
     notice => ["提示", "Notice", "お知らせ"],
+    already_running => [
+        "修改器已经在运行。",
+        "The trainer is already running.",
+        "トレーナーはすでに起動しています。"
+    ],
+    error_title => ["错误", "Error", "エラー"],
+    mutex_failed => [
+        "无法创建单实例互斥锁。",
+        "Could not create the single-instance mutex.",
+        "単一起動用のミューテックスを作成できませんでした。"
+    ],
+    start_failed => [
+        "修改器启动失败。",
+        "The trainer could not start.",
+        "トレーナーを起動できませんでした。"
+    ],
     error_prefix => ["操作失败。", "Operation failed.", "操作に失敗しました。"],
-    timeout_message => ["哥哥喜欢放置 Play 是么？", "Does Onii-chan enjoy idle play?", "お兄ちゃんは放置プレイが好きなの？"],
+    timeout_message => [
+        "哥哥喜欢放置 Play 是么？",
+        "Does Onii-chan enjoy idle play?",
+        "お兄ちゃんは放置プレイが好きなの？"
+    ],
     timeout_hint => ["点击确定关闭修改器", "Click OK to close the trainer", "OKを押すと閉じます"],
     splash_praying => ["妹妹祈祷中", "Sister is praying", "妹はお祈り中"],
     disconnected_title => ["电波传达不到哦", "The signal can't reach you", "電波が届かないみたい"],
-    disconnected_hint => ["请先启动 Game.exe 或 GamePro.exe", "Start Game.exe or GamePro.exe first", "先に Game.exe または GamePro.exe を起動してください"],
+    disconnected_hint => [
+        "请先启动 Game.exe 或 GamePro.exe",
+        "Start Game.exe or GamePro.exe first",
+        "先に Game.exe または GamePro.exe を起動してください"
+    ],
     waiting_title => ["正在读取游戏数据……", "Reading game data...", "ゲームデータを読み込み中……"],
-    waiting_hint => ["已找到游戏，正在验证字段", "Game found; verifying fields", "ゲームを検出。項目を確認中"],
-    multi_message => ["{}个妹妹同时在家，哥哥要选哪一个？", "{} sisters are home at once. Which one will you choose?", "{}人の妹が家にいます。お兄ちゃんはどっちを選ぶ？"],
-    multi_hint => ["只保留一个游戏窗口，修改器会自动重新附加", "Keep only one game window; the trainer will reattach automatically", "ゲームウィンドウを1つだけ残してください。自動で再接続します"],
-    hotkeys_busy => ["以下全局热键被占用：{}", "These global hotkeys are already in use: {}", "以下のグローバルホットキーは使用中です：{}"],
-    hotkeys_failed => ["注册全局热键失败：{}", "Failed to register global hotkeys: {}", "グローバルホットキーの登録に失敗しました：{}"],
-    scan_error => ["扫描游戏进程失败：{}", "Failed to scan game processes: {}", "ゲームプロセスのスキャンに失敗しました：{}"],
+    waiting_hint => [
+        "已找到游戏，正在验证字段",
+        "Game found; verifying fields",
+        "ゲームを検出。項目を確認中"
+    ],
+    multi_message => [
+        "{}个妹妹同时在家，哥哥要选哪一个？",
+        "{} sisters are home at once. Which one will you choose?",
+        "{}人の妹が家にいます。お兄ちゃんはどっちを選ぶ？"
+    ],
+    multi_hint => [
+        "只保留一个游戏窗口，修改器会自动重新附加",
+        "Keep only one game window; the trainer will reattach automatically",
+        "ゲームウィンドウを1つだけ残してください。自動で再接続します"
+    ],
+    hotkeys_busy => [
+        "以下全局热键被占用：{}",
+        "These global hotkeys are already in use: {}",
+        "以下のグローバルホットキーは使用中です：{}"
+    ],
+    hotkeys_failed => [
+        "注册全局热键失败：{}",
+        "Failed to register global hotkeys: {}",
+        "グローバルホットキーの登録に失敗しました：{}"
+    ],
+    scan_error => [
+        "扫描游戏进程失败：{}",
+        "Failed to scan game processes: {}",
+        "ゲームプロセスのスキャンに失敗しました：{}"
+    ],
     write_error => ["写入失败。\n\n{}", "Write failed.\n\n{}", "書き込みに失敗しました。\n\n{}"],
-    speed_restore_failed => ["游戏速度恢复失败，当前速度可能未确认。\n\n{}", "Failed to restore game speed; the current speed is unconfirmed.\n\n{}", "ゲーム速度の復元に失敗しました。現在の速度は未確認です。\n\n{}"],
-    value_out_of_range => ["数值超出范围：{} ~ {}", "Value out of range: {} to {}", "値が範囲外です：{} ～ {}"],
+    speed_restore_failed => [
+        "游戏速度恢复失败，当前速度可能未确认。\n\n{}",
+        "Failed to restore game speed; the current speed is unconfirmed.\n\n{}",
+        "ゲーム速度の復元に失敗しました。現在の速度は未確認です。\n\n{}"
+    ],
+    value_out_of_range => [
+        "数值超出范围：{} ~ {}",
+        "Value out of range: {} to {}",
+        "値が範囲外です：{} ～ {}"
+    ],
 }
 
 pub const fn strings(language: Language) -> &'static Strings {

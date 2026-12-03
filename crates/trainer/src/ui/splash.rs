@@ -4,7 +4,7 @@ use eframe::egui::{self, Color32, TextureHandle, Ui};
 use std::time::{Duration, Instant};
 
 use crate::i18n::{self, Language};
-use crate::services::assets::AssetService;
+use crate::services::assets::{AssetService, load_texture};
 
 pub struct SplashState {
     pub active: bool,
@@ -17,15 +17,7 @@ impl SplashState {
         let textures = assets
             .logos()
             .into_iter()
-            .enumerate()
-            .filter_map(|(index, bytes)| {
-                let image = assets.load_color_image(bytes).ok()?;
-                Some(ctx.load_texture(
-                    format!("splash-{index}"),
-                    image,
-                    egui::TextureOptions::LINEAR,
-                ))
-            })
+            .filter_map(|(name, bytes)| load_texture(ctx, name, Some(bytes)))
             .collect();
 
         Self {
@@ -86,7 +78,7 @@ impl SplashState {
         let close = ui.interact(
             close_rect,
             ui.scope_id().with("splash-close"),
-            egui::Sense::click(),
+            egui::Sense::CLICK,
         );
         let close_center = egui::pos2(close_rect.right() - 8.0, close_rect.center().y);
         let color = if close.hovered() {
@@ -108,7 +100,7 @@ impl SplashState {
         let drag = ui.interact(
             egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(rect.width() - 70.0, 46.0)),
             ui.scope_id().with("splash-drag"),
-            egui::Sense::drag(),
+            egui::Sense::DRAG,
         );
         if drag.drag_started() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);

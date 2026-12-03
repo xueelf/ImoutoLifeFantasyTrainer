@@ -50,8 +50,8 @@ pub(super) fn draw_status(
     let mut select_anchor = None;
 
     let day_value = values.get(FieldId::TimeDay);
-    let hour_value = values.get(FieldId::TimeHour).clamp(0, 23);
-    let minute_value = values.get(FieldId::TimeMinute).clamp(0, 59);
+    let hour_value = values.get(FieldId::TimeHour);
+    let minute_value = values.get(FieldId::TimeMinute);
     let week_value = i18n::weekday(language, day_value);
 
     draw_section_title(
@@ -186,7 +186,7 @@ pub(super) fn draw_status(
         .interact(
             policy_row,
             ui.scope_id().with("status-policy"),
-            Sense::click(),
+            Sense::CLICK,
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.hovered() {
@@ -269,12 +269,12 @@ fn draw_time_trigger(
     state: &mut MenuState,
 ) -> Option<MenuAction> {
     let response = ui
-        .interact(rect, ui.scope_id().with(id), Sense::click())
+        .interact(rect, ui.scope_id().with(id), Sense::CLICK)
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     if response.hovered() {
         theme::screentone(ui.painter(), rect);
     }
-    if response.clicked() && !field.is_read_only() {
+    if response.clicked() {
         state.submenu = None;
         return Some(MenuAction::Prompt(field));
     }
@@ -328,7 +328,7 @@ fn draw_pair(
         rect,
         ui.scope_id().with(("status-pair", field)),
         if enabled {
-            Sense::click()
+            Sense::CLICK
         } else {
             Sense::hover()
         },
@@ -375,9 +375,6 @@ fn draw_select_panel(
     language: Language,
 ) -> Option<MenuAction> {
     let options = field.options();
-    if options.is_empty() {
-        return None;
-    }
     // 选项超过 10 个时分两列，避免面板超出窗口。
     let columns = if options.len() > 10 { 2 } else { 1 };
     let rows = options.len().div_ceil(columns);
@@ -385,8 +382,7 @@ fn draw_select_panel(
 
     let current = values.get(field);
     let column_width =
-        (panel.width() - OPTION_INSET * 2.0 - OPTION_GAP * (columns.saturating_sub(1)) as f32)
-            / columns as f32;
+        (panel.width() - OPTION_INSET * 2.0 - OPTION_GAP * (columns - 1) as f32) / columns as f32;
     for (index, option) in options.iter().enumerate() {
         let column = index % columns;
         let line = index / columns;

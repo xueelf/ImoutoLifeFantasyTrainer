@@ -313,18 +313,18 @@ fn ensure_hooks() -> bool {
         return true;
     }
 
-    let _guard = HOOK_INIT_LOCK
+    let guard = HOOK_INIT_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     if HOOK_READY.load(Ordering::Acquire) {
         return true;
     }
-    if initialize_hooks() {
+    let initialized = initialize_hooks();
+    if initialized {
         HOOK_READY.store(true, Ordering::Release);
-        true
-    } else {
-        false
     }
+    drop(guard);
+    initialized
 }
 
 /// 由修改器通过远程线程调用，返回本次会话号。

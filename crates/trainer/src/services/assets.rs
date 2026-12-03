@@ -1,6 +1,6 @@
 //! 编译期内嵌的资源索引。封面、图标、字体和音效都随 exe 打包。
 
-use anyhow::{Context, Result};
+use eframe::egui::{ColorImage, Context, TextureHandle, TextureOptions};
 use include_dir::{Dir, include_dir};
 
 use crate::config::COVER_PLACEHOLDER;
@@ -37,29 +37,20 @@ impl AssetService {
         images
     }
 
-    pub fn random_card_excluding(
-        &self,
-        current: Option<&str>,
-    ) -> Option<(&'static str, &'static [u8])> {
+    pub fn random_card_excluding(&self, current: &str) -> Option<(&'static str, &'static [u8])> {
         // 排除占位封面和当前封面，避免连续两次抽到同一张。
         let candidates: Vec<(&'static str, &'static [u8])> = self
             .cards
             .iter()
             .copied()
-            .filter(|&(name, _)| name != COVER_PLACEHOLDER && Some(name) != current)
+            .filter(|&(name, _)| name != COVER_PLACEHOLDER && name != current)
             .collect();
 
-        fastrand::choice(candidates).or_else(|| {
-            self.card(COVER_PLACEHOLDER)
-                .map(|bytes| (COVER_PLACEHOLDER, bytes))
-        })
+        fastrand::choice(candidates)
     }
 
-    pub fn logos(&self) -> Vec<&'static [u8]> {
+    pub fn logos(&self) -> Vec<(&'static str, &'static [u8])> {
         collect_entries("images/logo", ".jpg")
-            .into_iter()
-            .map(|(_, bytes)| bytes)
-            .collect()
     }
 
     pub fn sound(&self, sound: Sound) -> Option<&'static [u8]> {
@@ -76,16 +67,13 @@ impl AssetService {
     pub fn icon(&self) -> Option<&'static [u8]> {
         ASSETS.get_file("imouto.ico").map(|file| file.contents())
     }
+}
 
-    pub fn load_color_image(&self, bytes: &[u8]) -> Result<eframe::egui::ColorImage> {
-        let image = image::load_from_memory(bytes).context("无法解码内嵌图片")?;
-        let rgba = image.into_rgba8();
-        let size = [rgba.width() as usize, rgba.height() as usize];
-        Ok(eframe::egui::ColorImage::from_rgba_unmultiplied(
-            size,
-            rgba.as_raw(),
-        ))
-    }
+pub fn load_texture(ctx: &Context, name: &str, bytes: Option<&[u8]>) -> Option<TextureHandle> {
+    let rgba = image::load_from_memory(bytes?).ok()?.into_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let image = ColorImage::from_rgba_unmultiplied(size, rgba.as_raw());
+    Some(ctx.load_texture(name, image, TextureOptions::LINEAR))
 }
 
 fn collect_entries(directory: &str, extension: &str) -> Vec<(&'static str, &'static [u8])> {

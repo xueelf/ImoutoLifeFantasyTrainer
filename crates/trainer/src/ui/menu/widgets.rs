@@ -35,20 +35,9 @@ pub(super) fn menu_row(
     rect: Rect,
     label: &str,
     kind: RowKind,
-    enabled: bool,
     id: impl std::hash::Hash + std::fmt::Debug,
 ) -> egui::Response {
-    // 禁用行只保留 hover，避免误触。
-    let response = ui.interact(
-        rect,
-        ui.scope_id().with(("menu-row", id)),
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    let color = if enabled { theme::INK } else { theme::MUTED };
+    let response = ui.interact(rect, ui.scope_id().with(("menu-row", id)), Sense::CLICK);
     let mut label_x = rect.left() + ROW_TEXT_INSET;
     if let RowKind::Check(checked) = kind {
         let box_rect = Rect::from_min_size(
@@ -85,16 +74,18 @@ pub(super) fn menu_row(
         Align2::LEFT_CENTER,
         label,
         theme::font(14.0),
-        color,
+        theme::INK,
     );
 
     match kind {
         RowKind::Prompt(value) => {
-            let galley = ui.painter().layout_no_wrap(value, theme::font(14.0), color);
+            let galley = ui
+                .painter()
+                .layout_no_wrap(value, theme::font(14.0), theme::INK);
             let x = (label_rect.right() + LABEL_VALUE_GAP)
                 .min(rect.right() - ROW_TEXT_INSET - galley.size().x);
             let pos = egui::pos2(x, rect.center().y - galley.size().y * 0.5);
-            ui.painter().galley(pos, galley, color);
+            ui.painter().galley(pos, galley, theme::INK);
         }
         RowKind::Group => {
             ui.painter().text(
@@ -117,14 +108,10 @@ pub(super) fn menu_row(
         RowKind::Check(_) => {}
     }
 
-    if enabled && response.hovered() {
+    if response.hovered() {
         theme::screentone(ui.painter(), rect);
     }
-    response.on_hover_cursor(if enabled {
-        egui::CursorIcon::PointingHand
-    } else {
-        egui::CursorIcon::Default
-    })
+    response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 pub(crate) fn option_row(
@@ -139,7 +126,7 @@ pub(crate) fn option_row(
         rect,
         ui.scope_id().with(("menu-option", id)),
         if enabled {
-            Sense::click()
+            Sense::CLICK
         } else {
             Sense::hover()
         },
@@ -170,7 +157,7 @@ pub(crate) fn panel_height(rows: usize) -> f32 {
 }
 
 pub(crate) fn panel_shell_plain(ui: &mut Ui, panels: &mut Vec<Rect>, rect: Rect) -> Rect {
-    theme::panel(ui.painter(), rect, 12.0, Vec2::new(4.0, 4.0));
+    theme::panel(ui.painter(), rect, theme::SHADOW);
     panels.push(rect);
     rect
 }

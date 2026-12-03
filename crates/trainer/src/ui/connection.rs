@@ -27,16 +27,13 @@ pub fn draw(
     rect: Rect,
     kind: ConnectionState,
     multi_images: &[TextureHandle],
-    multi_selection: &[usize],
     radio_image: Option<&TextureHandle>,
     language: Language,
 ) {
     match kind {
         ConnectionState::Disconnected => draw_radio(ui, rect, false, radio_image, language),
         ConnectionState::Waiting => draw_radio(ui, rect, true, radio_image, language),
-        ConnectionState::Multiple(count) => {
-            draw_multi(ui, rect, count, multi_images, multi_selection, language)
-        }
+        ConnectionState::Multiple(count) => draw_multi(ui, rect, count, multi_images, language),
     }
 }
 
@@ -63,9 +60,7 @@ fn draw_radio(
         ui.ctx().request_repaint();
         let time = ui.input(|input| input.time);
         for index in 0..3 {
-            let alpha = (0.25
-                + 0.75 * ((time * 2.2 - index as f64 * 0.5).sin() * 0.5 + 0.5) as f32)
-                .clamp(0.2, 1.0);
+            let alpha = 0.25 + 0.75 * ((time * 2.2 - index as f64 * 0.5).sin() * 0.5 + 0.5) as f32;
             ui.painter().circle_filled(
                 Pos2::new(
                     rect.center().x - 12.0 + index as f32 * 12.0,
@@ -78,20 +73,9 @@ fn draw_radio(
     }
 }
 
-fn draw_multi(
-    ui: &mut Ui,
-    rect: Rect,
-    count: usize,
-    images: &[TextureHandle],
-    selection: &[usize],
-    language: Language,
-) {
+fn draw_multi(ui: &mut Ui, rect: Rect, count: usize, images: &[TextureHandle], language: Language) {
     let text = i18n::strings(language);
-    let selected: Vec<&TextureHandle> = selection
-        .iter()
-        .filter_map(|index| images.get(*index))
-        .collect();
-    draw_multi_art(ui, rect, &selected);
+    draw_multi_art(ui, rect, &images[..count.min(images.len())]);
 
     let count_text = if language == Language::Zh {
         chinese_count(count)
@@ -111,13 +95,13 @@ fn draw_art(ui: &Ui, rect: Rect, texture: Option<&TextureHandle>) {
     draw_texture_fit(ui, texture, center, ART_SIZE);
 }
 
-fn draw_multi_art(ui: &Ui, rect: Rect, images: &[&TextureHandle]) {
+fn draw_multi_art(ui: &Ui, rect: Rect, images: &[TextureHandle]) {
     let count = images.len();
     if count == 0 {
         return;
     }
     // 按窗口宽度均分单元格，最多 96px，并保持偶数宽度。
-    let total_gap = ART_GAP * (count.saturating_sub(1)) as f32;
+    let total_gap = ART_GAP * (count - 1) as f32;
     let cell = ((rect.width() - total_gap) / count as f32).clamp(2.0, ART_MAX_SIZE);
     let cell = (cell / 2.0).floor() * 2.0;
     let total_width = cell * count as f32 + total_gap;

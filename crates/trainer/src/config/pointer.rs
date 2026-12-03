@@ -114,13 +114,17 @@ const MOOD_OPTIONS: &[SelectOption] = &[
 macro_rules! define_fields {
     ($($field:ident => $offset:literal),+ $(,)?) => {
         #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-        pub enum FieldId { $($field),+ }
+        pub enum FieldId {
+            $($field),+
+        }
 
         impl FieldId {
             pub const ALL: &'static [Self] = &[$(Self::$field),+];
 
             pub const fn offset(self) -> u32 {
-                match self { $(Self::$field => $offset),+ }
+                match self {
+                    $(Self::$field => $offset),+
+                }
             }
         }
     };
@@ -302,10 +306,6 @@ impl MenuValues {
 
     pub fn set(&mut self, field: FieldId, value: i32) {
         self.0[field as usize] = value;
-    }
-
-    pub fn clear(&mut self) {
-        *self = Self::default();
     }
 }
 

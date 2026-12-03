@@ -25,7 +25,6 @@ pub(super) fn draw_help(
         language_rect,
         text.language,
         RowKind::Group,
-        true,
         ("language", 0),
     );
     theme::list_separator(ui.painter(), language_rect);
@@ -40,7 +39,6 @@ pub(super) fn draw_help(
             rect,
             i18n::nav_action_label(language, command),
             RowKind::Action,
-            true,
             ("help", index),
         );
         if index + 1 < NavAction::ALL.len() {

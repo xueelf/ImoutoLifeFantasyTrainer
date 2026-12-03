@@ -150,7 +150,7 @@ pub fn draw_prompt(
     if cancel.clicked() || escape || close {
         return PromptResult::Cancel;
     }
-    if submit.clicked() || (response.lost_focus() && enter) {
+    if submit.clicked() || (enter && !response.has_focus()) {
         match state.parse(language) {
             Ok(value) => return PromptResult::Submit(value),
             Err(message) => {
@@ -235,7 +235,7 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
                     for item in config::TECH_STACK {
                         let (rect, response) = ui.allocate_exact_size(
                             Vec2::new(ui.available_width(), 26.0),
-                            Sense::click(),
+                            Sense::CLICK,
                         );
                         if response.hovered() {
                             ui.painter().rect_filled(rect, 0.0, theme::SCREEN_TONE);
@@ -323,6 +323,7 @@ pub fn draw_error(ui: &mut Ui, message: &str, language: Language) -> bool {
                         .font(theme::font(10.0))
                         .color(theme::MUTED),
                 )
+                .sense(Sense::hover())
                 .wrap(),
             );
         },
@@ -408,21 +409,14 @@ fn draw_scrim(ui: &mut Ui, id: &str) {
         0.0,
         Color32::from_rgba_unmultiplied(253, 252, 248, 184),
     );
-    ui.interact(full, ui.scope_id().with(id), Sense::click());
+    ui.interact(full, ui.scope_id().with(id), Sense::CLICK);
 }
 
 fn draw_card(ui: &mut Ui, rect: Rect) {
-    ui.painter().rect_filled(
-        rect.translate(Vec2::new(4.0, 4.0)),
-        egui::CornerRadius::from(12.0),
-        Color32::from_rgba_unmultiplied(27, 27, 27, 35),
-    );
-    ui.painter().rect(
+    theme::panel(
+        ui.painter(),
         rect,
-        egui::CornerRadius::from(12.0),
-        theme::MENU_PAPER,
-        Stroke::new(2.0, theme::INK),
-        StrokeKind::Inside,
+        Color32::from_rgba_unmultiplied(27, 27, 27, 35),
     );
     theme::tape(
         ui.painter(),
@@ -444,7 +438,7 @@ fn draw_title(ui: &mut Ui, card: Rect, title: &str, id: &str) -> bool {
         Pos2::new(card.right() - 34.0, card.top() + 10.0),
         Vec2::splat(18.0),
     );
-    let response = ui.interact(close_rect, ui.scope_id().with(id), Sense::click());
+    let response = ui.interact(close_rect, ui.scope_id().with(id), Sense::CLICK);
     ui.painter().text(
         close_rect.center(),
         Align2::CENTER_CENTER,
@@ -463,11 +457,7 @@ fn draw_title(ui: &mut Ui, card: Rect, title: &str, id: &str) -> bool {
 mod tests {
     use super::*;
 
-    fn frame(
-        ctx: &egui::Context,
-        prompt: &mut PromptState,
-        key: Option<egui::Key>,
-    ) -> PromptResult {
+    fn key_input(key: Option<egui::Key>) -> egui::RawInput {
         let mut input = egui::RawInput::default();
         if let Some(key) = key {
             input.events.push(egui::Event::Key {
@@ -478,12 +468,38 @@ mod tests {
                 modifiers: egui::Modifiers::NONE,
             });
         }
+        input
+    }
+
+    fn frame(
+        ctx: &egui::Context,
+        prompt: &mut PromptState,
+        key: Option<egui::Key>,
+    ) -> PromptResult {
         let mut result = PromptResult::None;
-        let mut output = ctx.run_ui(input, |ui| {
+        let mut output = ctx.run_ui(key_input(key), |ui| {
             result = draw_prompt(ui, prompt, 17, Language::En);
         });
         output.textures_delta.clear();
         result
+    }
+
+    #[test]
+    fn about_handles_dismiss_keys_without_focusing_its_links_or_buttons() {
+        let ctx = egui::Context::default();
+        for (key, dismiss) in [
+            (None, false),
+            (Some(egui::Key::Tab), false),
+            (Some(egui::Key::Space), false),
+            (Some(egui::Key::Enter), true),
+            (Some(egui::Key::Escape), true),
+        ] {
+            let mut output = ctx.run_ui(key_input(key), |ui| {
+                assert_eq!(draw_about(ui, None, Language::En), dismiss);
+                assert!(ui.memory(|memory| memory.focused().is_none()));
+            });
+            output.textures_delta.clear();
+        }
     }
 
     #[test]
@@ -498,7 +514,7 @@ mod tests {
     }
 
     #[test]
-    fn tab_can_move_focus_to_cancel_and_leave_it_there() {
+    fn tab_cannot_select_cancel_in_the_prompt() {
         let ctx = egui::Context::default();
         let mut prompt = PromptState::new(FieldId::TimeHour, 17);
         frame(&ctx, &mut prompt, None);
@@ -506,7 +522,7 @@ mod tests {
         frame(&ctx, &mut prompt, None);
         assert!(matches!(
             frame(&ctx, &mut prompt, Some(egui::Key::Enter)),
-            PromptResult::Cancel
+            PromptResult::Submit(17)
         ));
     }
 
