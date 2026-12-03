@@ -90,7 +90,7 @@ END
     );
     fs::write(&rc_path, rc).unwrap();
 
-    println!("cargo:rerun-if-changed=assets/imouto.ico");
+    println!("cargo:rerun-if-changed=assets");
     println!("cargo:rerun-if-env-changed=WINDRES");
     println!("cargo:rerun-if-env-changed=WINDRES_PREPROCESSOR");
 
