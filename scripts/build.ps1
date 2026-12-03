@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 if (-not $MinGWPath) {
     throw 'MinGWPath is required. Pass -MinGWPath <path to mingw32\bin>.'
 }
+$MinGWPath = (Resolve-Path -LiteralPath $MinGWPath).ProviderPath
 $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
