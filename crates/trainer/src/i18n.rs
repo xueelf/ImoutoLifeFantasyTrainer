@@ -169,9 +169,9 @@ pub const fn field_label(language: Language, field: FieldId) -> &'static str {
         FieldId::TimeMinute => ("分", "Minute", "分"),
         FieldId::TimeWeek => ("周", "Week", "週"),
         FieldId::HouseholdPolicy => ("方针", "Policy", "方針"),
-        FieldId::ImoutoInterest => ("心情", "Mood", "機嫌"),
+        FieldId::ImoutoMood => ("心情", "Mood", "機嫌"),
         FieldId::ImoutoTrust => ("信赖", "Trust", "信頼"),
-        FieldId::ImoutoMood => ("性趣", "Interest", "性興味"),
+        FieldId::ImoutoInterest => ("性趣", "Interest", "性興味"),
         FieldId::ImoutoLust | FieldId::OniichanLust => ("性欲", "Lust", "性欲"),
         FieldId::ImoutoCondition => ("健康", "Health", "健康"),
         FieldId::OniichanEnergy => ("行动力", "Energy", "行動力"),
@@ -200,12 +200,12 @@ pub const fn option_label(language: Language, field: FieldId, value: i32) -> Opt
         (FieldId::HouseholdPolicy, 15) => ("暑假！", "Summer!", "夏休み！"),
         (FieldId::HouseholdPolicy, 16) => ("合宿！", "Camp!", "合宿！"),
         (FieldId::HouseholdPolicy, 17) => ("妹妹旅行", "Sister Trip", "妹旅行"),
-        (FieldId::ImoutoInterest, 10) => ("哥哥LOVE", "Brother LOVE", "お兄ちゃんLOVE"),
-        (FieldId::ImoutoInterest, 8) => ("很开心", "Very Happy", "とても嬉しい"),
-        (FieldId::ImoutoInterest, 6) => ("普通", "Normal", "普通"),
-        (FieldId::ImoutoInterest, 4) => ("不开心", "Unhappy", "不機嫌"),
-        (FieldId::ImoutoInterest, 2) => ("即将爆炸", "About to Burst", "爆発寸前"),
-        (FieldId::ImoutoInterest, 0) => ("爆炸", "Burst", "爆発"),
+        (FieldId::ImoutoMood, 10) => ("哥哥LOVE", "Brother LOVE", "お兄ちゃんLOVE"),
+        (FieldId::ImoutoMood, 8) => ("很开心", "Very Happy", "とても嬉しい"),
+        (FieldId::ImoutoMood, 6) => ("普通", "Normal", "普通"),
+        (FieldId::ImoutoMood, 4) => ("不开心", "Unhappy", "不機嫌"),
+        (FieldId::ImoutoMood, 2) => ("即将爆炸", "About to Burst", "爆発寸前"),
+        (FieldId::ImoutoMood, 0) => ("爆炸", "Burst", "爆発"),
         _ => return None,
     };
     Some(language.pick(zh, en, ja))
@@ -317,9 +317,12 @@ mod tests {
         );
         assert_eq!(field_label(Language::Ja, FieldId::Stimulant), "精力剤");
         assert_eq!(field_label(Language::Ja, FieldId::Dildo), "電マ");
-        assert_eq!(field_label(Language::En, FieldId::ImoutoMood), "Interest");
-        assert_eq!(field_label(Language::Ja, FieldId::ImoutoInterest), "機嫌");
-        assert_eq!(field_label(Language::Ja, FieldId::ImoutoMood), "性興味");
+        assert_eq!(
+            field_label(Language::En, FieldId::ImoutoInterest),
+            "Interest"
+        );
+        assert_eq!(field_label(Language::Ja, FieldId::ImoutoMood), "機嫌");
+        assert_eq!(field_label(Language::Ja, FieldId::ImoutoInterest), "性興味");
 
         for &field in FieldId::ALL {
             for option in field.options() {

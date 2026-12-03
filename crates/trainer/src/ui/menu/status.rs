@@ -214,14 +214,14 @@ pub(super) fn draw_status(
         "IMOUTO",
     );
     // 心情的值最长，独占一整行，其余四项保持两列网格。
-    let interest_rect = Rect::from_min_size(
+    let mood_rect = Rect::from_min_size(
         egui::pos2(panel.left() + INNER_X, panel.top() + IMOUTO_FIRST_Y),
         Vec2::new(panel.width() - INNER_X * 2.0, 24.0),
     );
     if let Some(action) = draw_pair(
         ui,
-        interest_rect,
-        FieldId::ImoutoInterest,
+        mood_rect,
+        FieldId::ImoutoMood,
         values,
         state,
         &mut select_anchor,

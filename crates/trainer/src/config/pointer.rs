@@ -101,7 +101,7 @@ const POLICY_OPTIONS: &[SelectOption] = &[
     option(17, false),
 ];
 
-const INTEREST_OPTIONS: &[SelectOption] = &[
+const MOOD_OPTIONS: &[SelectOption] = &[
     option(10, false),
     option(8, false),
     option(6, false),
@@ -153,9 +153,9 @@ define_fields! {
     TimeMinute => 0x14,
     TimeWeek => 0x18,
     HouseholdPolicy => 0x274,
-    ImoutoInterest => 0x5C,
+    ImoutoMood => 0x5C,
     ImoutoTrust => 0x54,
-    ImoutoMood => 0x58,
+    ImoutoInterest => 0x58,
     ImoutoLust => 0x198,
     ImoutoCondition => 0x50,
     OniichanEnergy => 0x38,
@@ -166,7 +166,7 @@ define_fields! {
 
 pub const IMOUTO_GRID_FIELDS: [FieldId; 4] = [
     FieldId::ImoutoTrust,
-    FieldId::ImoutoMood,
+    FieldId::ImoutoInterest,
     FieldId::ImoutoLust,
     FieldId::ImoutoCondition,
 ];
@@ -209,9 +209,9 @@ impl FieldId {
             | Self::Dildo
             | Self::AnalDildo
             | Self::Tentacle => (0, 99_999),
-            Self::ImoutoInterest
+            Self::ImoutoMood
             | Self::ImoutoTrust
-            | Self::ImoutoMood
+            | Self::ImoutoInterest
             | Self::ImoutoLust
             | Self::ImoutoCondition
             | Self::OniichanEnergy
@@ -241,7 +241,7 @@ impl FieldId {
     pub const fn options(self) -> &'static [SelectOption] {
         match self {
             Self::HouseholdPolicy => POLICY_OPTIONS,
-            Self::ImoutoInterest => INTEREST_OPTIONS,
+            Self::ImoutoMood => MOOD_OPTIONS,
             _ => &[],
         }
     }
