@@ -1,4 +1,4 @@
-//! 启动动画：轮播 logo，最多 30 秒后自动进入主界面。
+//! 启动动画：等待游戏时轮播 logo，超时后由主界面提示退出。
 
 use eframe::egui::{self, Color32, TextureHandle, Ui};
 use std::time::{Duration, Instant};
@@ -8,10 +8,8 @@ use crate::services::assets::AssetService;
 
 pub struct SplashState {
     pub active: bool,
-    index: usize,
-    ticks: usize,
     textures: Vec<TextureHandle>,
-    last_tick: Instant,
+    started: Instant,
 }
 
 impl SplashState {
@@ -20,7 +18,7 @@ impl SplashState {
             .logos()
             .into_iter()
             .enumerate()
-            .map_while(|(index, bytes)| {
+            .filter_map(|(index, bytes)| {
                 let image = assets.load_color_image(bytes).ok()?;
                 Some(ctx.load_texture(
                     format!("splash-{index}"),
@@ -32,10 +30,8 @@ impl SplashState {
 
         Self {
             active: true,
-            index: 0,
-            ticks: 0,
             textures,
-            last_tick: Instant::now(),
+            started: Instant::now(),
         }
     }
 
@@ -44,24 +40,9 @@ impl SplashState {
     }
 
     pub fn tick(&mut self, allow_timeout: bool) -> bool {
-        if !self.active {
-            return false;
-        }
-        if self.last_tick.elapsed() < Duration::from_secs(1) {
-            return false;
-        }
-
-        self.last_tick = Instant::now();
-        self.ticks += 1;
-
-        // 还没找到游戏时最多等 30 秒，超时后弹窗提示并退出。
-        if allow_timeout && self.ticks >= 30 {
-            self.active = false;
+        if self.active && allow_timeout && self.started.elapsed() >= Duration::from_secs(30) {
+            self.stop();
             return true;
-        }
-
-        if !self.textures.is_empty() {
-            self.index = (self.index + 1) % self.textures.len();
         }
         false
     }
@@ -71,7 +52,9 @@ impl SplashState {
         let rect = ui.max_rect();
         ui.painter().rect_filled(rect, 0.0, Color32::BLACK);
 
-        if let Some(texture) = self.textures.get(self.index) {
+        if !self.textures.is_empty() {
+            let index = self.started.elapsed().as_secs() % self.textures.len() as u64;
+            let texture = &self.textures[index as usize];
             ui.scope_builder(
                 egui::UiBuilder::new()
                     .max_rect(rect)
@@ -132,5 +115,22 @@ impl SplashState {
         }
 
         close.clicked() || ui.input(|input| input.key_pressed(egui::Key::Escape))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delayed_first_frame_still_times_out_once() {
+        let mut splash = SplashState {
+            active: true,
+            textures: Vec::new(),
+            started: Instant::now() - Duration::from_secs(31),
+        };
+        assert!(!splash.tick(false));
+        assert!(splash.tick(true));
+        assert!(!splash.tick(true));
     }
 }
