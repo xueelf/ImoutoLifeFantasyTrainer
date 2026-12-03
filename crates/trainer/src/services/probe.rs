@@ -19,7 +19,7 @@ pub struct FoundGame {
     pub values: Option<MenuValues>,
 }
 
-pub fn find_games() -> Result<Vec<FoundGame>> {
+pub fn find_games(attached: Option<&GameProcess>) -> Result<Vec<FoundGame>> {
     // SAFETY: 用 pid 0 + TH32CS_SNAPPROCESS 枚举进程是标准做法。
     // 快照句柄归本函数所有，返回前会关掉。
     let snapshot =
@@ -38,7 +38,12 @@ pub fn find_games() -> Result<Vec<FoundGame>> {
         loop {
             let name = from_wide(&entry.szExeFile);
             if is_game_process(&name) {
-                match GameProcess::open(entry.th32ProcessID) {
+                let pid = entry.th32ProcessID;
+                let process = match attached {
+                    Some(process) if process.pid == pid => Ok(process.clone()),
+                    _ => GameProcess::open(pid),
+                };
+                match process {
                     Ok(process) => {
                         if let Some(game) = inspect(process) {
                             games.push(game);

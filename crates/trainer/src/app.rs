@@ -230,7 +230,7 @@ impl TrainerApp {
         }
         self.last_poll = Some(Instant::now());
 
-        let games = match probe::find_games() {
+        let games = match probe::find_games(self.session.as_ref().map(|session| &session.process)) {
             Ok(games) => games,
             Err(error) => {
                 self.splash.stop();
