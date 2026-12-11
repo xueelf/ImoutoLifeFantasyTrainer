@@ -10,4 +10,5 @@ pub mod session;
 pub mod single_instance;
 pub mod sound;
 pub mod speedhack;
+pub mod updates;
 pub mod win32;

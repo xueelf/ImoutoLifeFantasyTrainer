@@ -32,7 +32,8 @@ pub const SPEEDHACK_DLL_NAME: &str = "Speedhack-x86.dll";
 
 // 关于窗口链接。
 pub const DOCUMENTATION_URL: &str = "https://blog.yuki.sh/posts/05064242ec86/";
-pub const REPOSITORY_URL: &str = "https://github.com/xueelf/ImoutoLifeFantasyTrainer/";
+pub const REPOSITORY_URL: &str = env!("CARGO_PKG_REPOSITORY");
+pub const LATEST_RELEASE_URL: &str = concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/latest");
 
 pub struct TechStackItem {
     pub name: &'static str,
@@ -90,6 +91,12 @@ pub const TECH_STACK: &[TechStackItem] = &[
         copyright: "Copyright © Michael-F-Bryan",
         license: "MIT",
         url: "https://github.com/Michael-F-Bryan/include_dir",
+    },
+    TechStackItem {
+        name: "semver",
+        copyright: "David Tolnay and contributors",
+        license: "MIT OR Apache-2.0",
+        url: "https://github.com/dtolnay/semver",
     },
     TechStackItem {
         name: "fastrand",

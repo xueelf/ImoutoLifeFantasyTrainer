@@ -4,9 +4,10 @@ use eframe::egui::{
     self, Align2, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureHandle, Ui, Vec2,
 };
 
+use crate::config;
 use crate::config::pointer::FieldId;
-use crate::config::{self, VERSION};
 use crate::i18n::{self, Language};
+use crate::services::updates::UpdateStatus;
 use crate::services::win32;
 use crate::ui::theme;
 
@@ -163,10 +164,23 @@ pub fn draw_prompt(
     PromptResult::None
 }
 
-pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language) -> bool {
+#[derive(Debug, PartialEq, Eq)]
+pub enum AboutAction {
+    None,
+    Close,
+    Check,
+    OpenRelease,
+}
+
+pub fn draw_about(
+    ui: &mut Ui,
+    icon: Option<&TextureHandle>,
+    language: Language,
+    status: &UpdateStatus,
+) -> AboutAction {
     let text = i18n::strings(language);
     draw_scrim(ui, "about-scrim");
-    let card = Rect::from_min_size(Pos2::new(70.0, 40.0), Vec2::new(420.0, 360.0));
+    let card = Rect::from_min_size(Pos2::new(70.0, 26.0), Vec2::new(420.0, 388.0));
     draw_card(ui, card);
     let close = draw_title(ui, card, text.about, "about-close");
 
@@ -191,7 +205,7 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
     ui.painter().text(
         Pos2::new(icon_rect.right() + 10.0, icon_rect.top() + 2.0),
         Align2::LEFT_TOP,
-        format!("{} {VERSION}", text.title),
+        text.title,
         theme::font(14.0),
         theme::INK,
     );
@@ -203,8 +217,14 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
         theme::MUTED,
     );
 
+    let update_row = Rect::from_min_max(
+        Pos2::new(card.left() + 18.0, card.top() + 92.0),
+        Pos2::new(card.right() - 18.0, card.top() + 116.0),
+    );
+    let update_action = draw_update_row(ui, update_row, text, status);
+
     ui.painter().text(
-        Pos2::new(card.left() + 18.0, card.top() + 96.0),
+        Pos2::new(card.left() + 18.0, card.top() + 124.0),
         Align2::LEFT_TOP,
         text.tech_stack,
         theme::font(10.0),
@@ -212,8 +232,8 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
     );
 
     let list_rect = Rect::from_min_max(
-        Pos2::new(card.left() + 18.0, card.top() + 112.0),
-        Pos2::new(card.right() - 18.0, card.top() + 280.0),
+        Pos2::new(card.left() + 18.0, card.top() + 140.0),
+        Pos2::new(card.right() - 18.0, card.top() + 308.0),
     );
     ui.painter().rect_stroke(
         list_rect,
@@ -274,7 +294,7 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
     );
 
     ui.painter().text(
-        Pos2::new(card.left() + 18.0, card.top() + 292.0),
+        Pos2::new(card.left() + 18.0, card.top() + 320.0),
         Align2::LEFT_TOP,
         text.copyright,
         theme::font(10.0),
@@ -284,7 +304,7 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
     let button = theme::button(
         ui,
         Rect::from_min_size(
-            Pos2::new(card.right() - 94.0, card.top() + 312.0),
+            Pos2::new(card.right() - 94.0, card.top() + 340.0),
             Vec2::new(76.0, 30.0),
         ),
         text.close,
@@ -293,7 +313,53 @@ pub fn draw_about(ui: &mut Ui, icon: Option<&TextureHandle>, language: Language)
     );
     let dismiss = ui
         .input(|input| input.key_pressed(egui::Key::Escape) || input.key_pressed(egui::Key::Enter));
-    close || button.clicked() || dismiss
+    if close || button.clicked() || dismiss {
+        AboutAction::Close
+    } else {
+        update_action
+    }
+}
+
+fn draw_update_row(
+    ui: &mut Ui,
+    row: Rect,
+    text: &i18n::Strings,
+    status: &UpdateStatus,
+) -> AboutAction {
+    let check = Some((text.check_updates, AboutAction::Check));
+    let (message, button) = match status {
+        UpdateStatus::Idle => (String::new(), check),
+        UpdateStatus::Checking => (text.checking_updates.to_owned(), None),
+        UpdateStatus::Current => (text.up_to_date.to_owned(), check),
+        UpdateStatus::Available(tag) => (
+            text.update_available.replace("{}", tag),
+            Some((text.view_release, AboutAction::OpenRelease)),
+        ),
+        UpdateStatus::Failed => (text.update_failed.to_owned(), check),
+    };
+
+    let version = ui.painter().text(
+        row.left_center(),
+        Align2::LEFT_CENTER,
+        config::VERSION_LABEL,
+        theme::mono(12.0),
+        theme::INK,
+    );
+    ui.painter().text(
+        version.right_center() + Vec2::new(10.0, 0.0),
+        Align2::LEFT_CENTER,
+        message,
+        theme::font(12.0),
+        theme::MUTED,
+    );
+    if let Some((label, action)) = button {
+        let width = theme::measure(ui, label, theme::font(12.0)).x + 20.0;
+        let rect = Rect::from_min_max(Pos2::new(row.right() - width, row.top()), row.max);
+        if theme::button(ui, rect, label, false, ui.scope_id().with("about-update")).clicked() {
+            return action;
+        }
+    }
+    AboutAction::None
 }
 
 pub fn draw_error(ui: &mut Ui, message: &str, language: Language) -> bool {
@@ -487,18 +553,55 @@ mod tests {
     #[test]
     fn about_handles_dismiss_keys_without_focusing_its_links_or_buttons() {
         let ctx = egui::Context::default();
-        for (key, dismiss) in [
-            (None, false),
-            (Some(egui::Key::Tab), false),
-            (Some(egui::Key::Space), false),
-            (Some(egui::Key::Enter), true),
-            (Some(egui::Key::Escape), true),
+        for (key, action) in [
+            (None, AboutAction::None),
+            (Some(egui::Key::Tab), AboutAction::None),
+            (Some(egui::Key::Space), AboutAction::None),
+            (Some(egui::Key::Enter), AboutAction::Close),
+            (Some(egui::Key::Escape), AboutAction::Close),
         ] {
             let mut output = ctx.run_ui(key_input(key), |ui| {
-                assert_eq!(draw_about(ui, None, Language::En), dismiss);
+                assert_eq!(
+                    draw_about(ui, None, Language::En, &UpdateStatus::Idle),
+                    action
+                );
                 assert!(ui.memory(|memory| memory.focused().is_none()));
             });
             output.textures_delta.clear();
+        }
+    }
+
+    #[test]
+    fn about_update_button_checks_retries_and_opens_the_available_release() {
+        let ctx = egui::Context::default();
+        let pos = egui::pos2(454.0, 130.0);
+        for (status, expected) in [
+            (UpdateStatus::Idle, AboutAction::Check),
+            (UpdateStatus::Checking, AboutAction::None),
+            (UpdateStatus::Failed, AboutAction::Check),
+            (UpdateStatus::Current, AboutAction::Check),
+            (
+                UpdateStatus::Available("v2.1.0".into()),
+                AboutAction::OpenRelease,
+            ),
+        ] {
+            let mut action = AboutAction::None;
+            for pressed in [None, Some(true), Some(false)] {
+                let mut input = egui::RawInput::default();
+                if let Some(pressed) = pressed {
+                    input.events.push(egui::Event::PointerButton {
+                        pos,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+                let mut output = ctx.run_ui(input, |ui| {
+                    action = draw_about(ui, None, Language::En, &status);
+                });
+                output.textures_delta.clear();
+            }
+            assert_eq!(action, expected);
         }
     }
 

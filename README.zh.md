@@ -27,6 +27,8 @@
 
 双击 `ImoutoLifeFantasyTrainer.exe` 运行修改器，程序会自动附加游戏进程。可以使用鼠标点击菜单，也可以使用全局热键。
 
+在「帮助 → 关于」里点击「检查更新」。如有新版，可从弹窗打开发布页下载。
+
 ## 声明
 
 本项目使用以下技术栈：
@@ -39,6 +41,7 @@
 - [global-hotkey](https://github.com/tauri-apps/global-hotkey)
 - [anyhow](https://github.com/dtolnay/anyhow)
 - [include_dir](https://github.com/Michael-F-Bryan/include_dir)
+- [semver](https://github.com/dtolnay/semver)
 - [fastrand](https://github.com/smol-rs/fastrand)
 - [absoIute/Speedhack](https://github.com/absoIute/Speedhack)
 - [Cheat Engine](https://github.com/cheat-engine/cheat-engine)

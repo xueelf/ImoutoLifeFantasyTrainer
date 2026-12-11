@@ -817,6 +817,7 @@ dependencies = [
  "global-hotkey",
  "image",
  "include_dir",
+ "semver",
  "windows",
 ]
 

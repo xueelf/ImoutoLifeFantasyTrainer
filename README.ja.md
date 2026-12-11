@@ -27,6 +27,8 @@ Windows 10/11 でのみ動作します。UI は中国語、英語、日本語に
 
 `ImoutoLifeFantasyTrainer.exe` をダブルクリックしてトレーナーを起動します。ゲームプロセスに自動的に接続されます。マウスでメニューをクリックするか、グローバルホットキーを使用できます。
 
+「ヘルプ → このアプリ」で「更新を確認」をクリックすると、新しいバージョンがあるか確認できます。更新がある場合は、リリースページを開いてダウンロードできます。
+
 ## 声明
 
 本プロジェクトは以下の技術スタックを使用しています：
@@ -39,6 +41,7 @@ Windows 10/11 でのみ動作します。UI は中国語、英語、日本語に
 - [global-hotkey](https://github.com/tauri-apps/global-hotkey)
 - [anyhow](https://github.com/dtolnay/anyhow)
 - [include_dir](https://github.com/Michael-F-Bryan/include_dir)
+- [semver](https://github.com/dtolnay/semver)
 - [fastrand](https://github.com/smol-rs/fastrand)
 - [absoIute/Speedhack](https://github.com/absoIute/Speedhack)
 - [Cheat Engine](https://github.com/cheat-engine/cheat-engine)

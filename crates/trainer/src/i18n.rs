@@ -110,6 +110,12 @@ define_strings! {
     ok => ["确定", "OK", "OK"],
     integer_error => ["请输入整数。", "Please enter an integer.", "整数を入力してください。"],
     about => ["关于", "About", "このアプリについて"],
+    check_updates => ["检查更新", "Check for updates", "更新を確認"],
+    checking_updates => ["正在检查…", "Checking…", "確認中…"],
+    up_to_date => ["已是最新版", "Up to date", "最新版です"],
+    update_available => ["发现新版 {}", "{} is available", "{} を利用できます"],
+    update_failed => ["无法检查更新", "Update check failed", "更新を確認できません"],
+    view_release => ["查看发布页", "View release", "リリースを見る"],
     tech_stack => ["第三方组件", "Third-party components", "サードパーティコンポーネント"],
     about_powered => ["Powered by Rust", "Powered by Rust", "Powered by Rust"],
     copyright => [

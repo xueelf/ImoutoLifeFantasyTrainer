@@ -27,6 +27,8 @@ If you are using an older version of Windows, download the [v1 release](https://
 
 Double-click `ImoutoLifeFantasyTrainer.exe` to run the trainer. It attaches to the game process automatically. You can use the mouse to click the menu, or use the global hotkeys.
 
+Choose **Help → About → Check for updates** to check for a new version. If one is available, you can open its release page to download it.
+
 ## Notice
 
 This project uses the following tech stack:
@@ -39,6 +41,7 @@ This project uses the following tech stack:
 - [global-hotkey](https://github.com/tauri-apps/global-hotkey)
 - [anyhow](https://github.com/dtolnay/anyhow)
 - [include_dir](https://github.com/Michael-F-Bryan/include_dir)
+- [semver](https://github.com/dtolnay/semver)
 - [fastrand](https://github.com/smol-rs/fastrand)
 - [absoIute/Speedhack](https://github.com/absoIute/Speedhack)
 - [Cheat Engine](https://github.com/cheat-engine/cheat-engine)

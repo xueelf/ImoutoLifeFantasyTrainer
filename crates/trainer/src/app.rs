@@ -17,9 +17,10 @@ use crate::services::hotkeys::HotkeyService;
 use crate::services::probe;
 use crate::services::session::GameSession;
 use crate::services::sound::{self, Sound};
+use crate::services::updates::UpdateChecker;
 use crate::services::win32;
 use crate::ui::connection::{self, ConnectionState};
-use crate::ui::dialogs::{self, PromptResult, PromptState};
+use crate::ui::dialogs::{self, AboutAction, PromptResult, PromptState};
 use crate::ui::feature_list::{self, FeatureView};
 use crate::ui::menu::{self, MenuAction, MenuState};
 use crate::ui::splash::SplashState;
@@ -74,6 +75,7 @@ pub struct TrainerApp {
     splash: SplashState,
     prompt_dialog: Option<PromptState>,
     about_dialog: bool,
+    updates: UpdateChecker,
     error_dialog: Option<String>,
     timeout_dialog: bool,
     last_poll: Option<Instant>,
@@ -158,6 +160,7 @@ impl TrainerApp {
             splash,
             prompt_dialog: None,
             about_dialog: false,
+            updates: UpdateChecker::default(),
             error_dialog,
             timeout_dialog: false,
             last_poll: None,
@@ -773,8 +776,18 @@ impl TrainerApp {
             return;
         }
 
-        if self.about_dialog && dialogs::draw_about(ui, self.icon_texture.as_ref(), self.language) {
-            self.about_dialog = false;
+        if self.about_dialog {
+            match dialogs::draw_about(
+                ui,
+                self.icon_texture.as_ref(),
+                self.language,
+                self.updates.status(),
+            ) {
+                AboutAction::Check => self.updates.check(),
+                AboutAction::OpenRelease => win32::open_url(config::LATEST_RELEASE_URL),
+                AboutAction::Close => self.about_dialog = false,
+                AboutAction::None => {}
+            }
         }
     }
 }
