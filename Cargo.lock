@@ -809,7 +809,7 @@ dependencies = [
 
 [[package]]
 name = "imouto-life-fantasy-trainer"
-version = "2.0.1"
+version = "2.1.0"
 dependencies = [
  "anyhow",
  "eframe",
@@ -823,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "imouto-speedhack"
-version = "2.0.1"
+version = "2.1.0"
 dependencies = [
  "detour",
  "windows-sys 0.61.2",
