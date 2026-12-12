@@ -25,7 +25,16 @@ If you are using an older version of Windows, download the [v1 release](https://
 
 ## Usage
 
-Double-click `ImoutoLifeFantasyTrainer.exe` to run the trainer. It attaches to the game process automatically. You can use the mouse to click the menu, or use the global hotkeys.
+Double-click `ImoutoLifeFantasyTrainer.exe` to run the trainer. You can start the game and the trainer in either order. The trainer connects automatically when it detects the game. You can use the mouse to click the menu, or use the global hotkeys.
+
+| Feature                  | Effect                        | Global hotkey |
+| ------------------------ | ----------------------------- | ------------- |
+| Battle Ends in 5 Seconds | Win the battle instantly      | `F1`          |
+| AT Field                 | Take no damage in battle      | `F2`          |
+| Three Times Faster       | Triple game speed             | `F3`          |
+| The World                | Stop game time                | `F9`          |
+| Unlimited Baths          | Bathe as often as you like    | `F10`         |
+| Unlimited Tea            | Make tea as often as you like | `F11`         |
 
 Choose **Help → About → Check for updates** to check for a new version. If one is available, you can open its release page to download it.
 
