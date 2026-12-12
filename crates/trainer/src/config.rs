@@ -52,13 +52,13 @@ pub const TECH_STACK: &[TechStackItem] = &[
     },
     TechStackItem {
         name: "detour",
-        copyright: "Copyright © 2017 Elliott Linder",
+        copyright: "Copyright © Elliott Linder",
         license: "BSD-2-Clause",
         url: "https://github.com/darfink/detour-rs",
     },
     TechStackItem {
         name: "iced-x86",
-        copyright: "Copyright © 2018-present iced project and contributors",
+        copyright: "Copyright © iced project and contributors",
         license: "MIT",
         url: "https://github.com/icedland/iced",
     },
@@ -76,7 +76,7 @@ pub const TECH_STACK: &[TechStackItem] = &[
     },
     TechStackItem {
         name: "global-hotkey",
-        copyright: "Copyright © tauri-apps contributors",
+        copyright: "Copyright © Tauri Programme within The Commons Conservancy",
         license: "Apache-2.0 OR MIT",
         url: "https://github.com/tauri-apps/global-hotkey",
     },
@@ -88,7 +88,7 @@ pub const TECH_STACK: &[TechStackItem] = &[
     },
     TechStackItem {
         name: "include_dir",
-        copyright: "Copyright © Michael-F-Bryan",
+        copyright: "Copyright © Michael Bryan",
         license: "MIT",
         url: "https://github.com/Michael-F-Bryan/include_dir",
     },
