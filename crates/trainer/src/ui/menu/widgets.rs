@@ -152,7 +152,7 @@ pub(crate) fn option_row(
     response
 }
 
-pub(crate) fn panel_height(rows: usize) -> f32 {
+fn panel_height(rows: usize) -> f32 {
     rows as f32 * MENU_ROW_HEIGHT
 }
 
@@ -174,33 +174,26 @@ pub(crate) fn popup_panel(ui: &mut Ui, panels: &mut Vec<Rect>, anchor: Rect, row
     let height = panel_height(rows);
     // 下拉面板贴在右侧，并按底部剩余空间向上收，避免超出内容区。
     let max_y = BODY_BOTTOM - height - 2.0;
-    let y = (anchor.top() - 10.0).clamp(MENU_Y, max_y.max(MENU_Y));
+    let y = (anchor.top() - 10.0).min(max_y).max(MENU_Y);
     let x = panels[0].right() + MENU_GAP;
     let rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(MENU_WIDTH, height));
     panel_shell_plain(ui, panels, rect)
 }
 
-pub(crate) fn draw_inline_value(
-    ui: &Ui,
-    x: f32,
-    y: f32,
-    label: &str,
-    value: &str,
-    value_color: Color32,
-) {
+pub(super) fn draw_inline_value(ui: &Ui, row: Rect, label: &str, value: &str) {
     let label_rect = ui.painter().text(
-        egui::pos2(x, y),
+        row.left_center(),
         Align2::LEFT_CENTER,
         label,
         theme::font(12.0),
         theme::MUTED,
     );
     ui.painter().text(
-        egui::pos2(label_rect.right() + LABEL_VALUE_GAP, y),
+        egui::pos2(label_rect.right() + LABEL_VALUE_GAP, row.center().y),
         Align2::LEFT_CENTER,
         value,
         theme::font(14.0),
-        value_color,
+        theme::INK,
     );
 }
 

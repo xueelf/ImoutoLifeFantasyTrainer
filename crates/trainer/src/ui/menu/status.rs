@@ -174,14 +174,7 @@ pub(super) fn draw_status(
         Vec2::new(panel.width() - INNER_X * 2.0, 24.0),
     );
     let policy_value = field_value(language, FieldId::HouseholdPolicy, values);
-    draw_inline_value(
-        ui,
-        policy_row.left(),
-        policy_row.center().y,
-        text.current,
-        &format!("{policy_value} ▾"),
-        theme::INK,
-    );
+    draw_inline_value(ui, policy_row, text.current, &format!("{policy_value} ▾"));
     let response = ui
         .interact(
             policy_row,

@@ -645,15 +645,11 @@ impl TrainerApp {
             Pos2::new(CONTENT_X, CONTENT_Y),
             Vec2::new(CONTENT_WIDTH, CONTENT_HEIGHT),
         );
-        let attached = self.session.is_some();
-        let hint = if attached {
-            text.hint_attached
-        } else if self.game_count >= 2 {
-            text.hint_multi
-        } else if self.game_count > 0 {
-            text.hint_reading
-        } else {
-            text.hint_disconnected
+        let (hint, connection_panel) = match (&self.session, self.game_count) {
+            (Some(_), _) => (text.hint_attached, None),
+            (None, 0) => (text.hint_disconnected, Some(ConnectionState::Disconnected)),
+            (None, 1) => (text.hint_reading, Some(ConnectionState::Waiting)),
+            (None, count) => (text.hint_multi, Some(ConnectionState::Multiple(count))),
         };
         ui.painter().text(
             content.left_top() + Vec2::new(0.0, 2.0),
@@ -677,38 +673,27 @@ impl TrainerApp {
             Stroke::new(1.0, theme::LINE),
         );
 
-        if attached {
-            let list = Rect::from_min_size(
-                Pos2::new(content.left(), content.top() + CONTENT_HEADER_HEIGHT),
-                Vec2::new(content.width(), content.height() - CONTENT_HEADER_HEIGHT),
-            );
-            // 菜单或弹窗打开时，功能列表只显示，不响应点击。
-            let interactive = self.menu_state.open.is_none() && !self.dialog_open();
-            if let Some(action) =
-                feature_list::draw(ui, list, &self.features, interactive, self.language)
-            {
-                self.toggle_feature(action);
-            }
-        } else {
-            let kind = if self.game_count >= 2 {
-                ConnectionState::Multiple(self.game_count)
-            } else if self.game_count > 0 {
-                ConnectionState::Waiting
-            } else {
-                ConnectionState::Disconnected
-            };
-            let state_rect = Rect::from_min_max(
-                Pos2::new(content.left(), content.top() + CONTENT_HEADER_HEIGHT),
-                Pos2::new(content.right(), content.bottom()),
-            );
+        let body = Rect::from_min_max(
+            content.left_top() + Vec2::new(0.0, CONTENT_HEADER_HEIGHT),
+            content.right_bottom(),
+        );
+        if let Some(state) = connection_panel {
             connection::draw(
                 ui,
-                state_rect,
-                kind,
+                body,
+                state,
                 &self.multi_images,
                 self.radio_image.as_ref(),
                 self.language,
             );
+        } else {
+            // 菜单或弹窗打开时，功能列表只显示，不响应点击。
+            let interactive = self.menu_state.open.is_none() && !self.dialog_open();
+            if let Some(action) =
+                feature_list::draw(ui, body, &self.features, interactive, self.language)
+            {
+                self.toggle_feature(action);
+            }
         }
     }
 

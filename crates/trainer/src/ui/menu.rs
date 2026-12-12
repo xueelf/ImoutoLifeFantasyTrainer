@@ -40,14 +40,6 @@ pub enum MenuTab {
 }
 
 impl MenuTab {
-    const fn index(self) -> usize {
-        match self {
-            Self::Items => 0,
-            Self::Status => 1,
-            Self::Help => 2,
-        }
-    }
-
     const fn label(self, language: Language) -> &'static str {
         let text = i18n::strings(language);
         match self {
@@ -129,7 +121,7 @@ pub fn draw_tabs(
         let label = tab.label(language);
         let width = widths[index] + pad;
         let rect = Rect::from_min_size(egui::pos2(x, y), Vec2::new(width, MENU_ROW_HEIGHT));
-        state.tab_rects[index] = rect;
+        state.tab_rects[tab as usize] = rect;
         let enabled = attached || tab == MenuTab::Help;
         let can_interact = enabled && interactive;
         let response = ui.interact(
@@ -210,7 +202,7 @@ pub fn draw_panels(
     };
 
     if let Some(panel) = panels.first() {
-        let tab_rect = state.tab_rects[open.index()];
+        let tab_rect = state.tab_rects[open as usize];
         let cx = tab_rect
             .center()
             .x
@@ -326,7 +318,7 @@ mod tests {
         frame(&mut state, vec![]);
         for open in [None, Some(MenuTab::Help)] {
             if open.is_some() {
-                let help = state.tab_rects[MenuTab::Help.index()].center();
+                let help = state.tab_rects[MenuTab::Help as usize].center();
                 click(&mut state, help);
             }
             for key in [Key::Tab, Key::ArrowDown, Key::Enter, Key::Space] {
