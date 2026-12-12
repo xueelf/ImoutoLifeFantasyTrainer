@@ -9,19 +9,17 @@ fn main() {
 
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    // OUT_DIR 位于 <profile>/build/<crate-hash>/out，同一配置的 DLL 位于 <profile>/deps。
+    // Cargo 1.100 改变了 OUT_DIR 的层级，按配置名定位 DLL 的输出目录。
+    let profile = env::var("PROFILE").unwrap();
     let profile_dir = out
         .ancestors()
-        .nth(3)
+        .find(|dir| dir.ends_with(&profile))
         .expect("missing Cargo profile directory");
-    let mut speedhack_dll = profile_dir.join("deps/speedhack.dll");
+    let mut speedhack_dll = profile_dir.join("speedhack.dll");
     if !speedhack_dll.exists() {
         // 后续生成当前配置的 DLL 时，Cargo 也需要重新嵌入它。
         println!("cargo:rerun-if-changed={}", speedhack_dll.display());
-        speedhack_dll = profile_dir
-            .parent()
-            .unwrap()
-            .join("release/deps/speedhack.dll");
+        speedhack_dll = profile_dir.with_file_name("release").join("speedhack.dll");
     }
     assert!(
         speedhack_dll.exists(),
